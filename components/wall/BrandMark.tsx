@@ -35,7 +35,7 @@ export function BrandMark() {
         />
       </svg>
       <span className="text-[16px] font-extrabold tracking-tight text-foreground">
-        DesginSeek
+        DesignSeek
       </span>
     </div>
   );

@@ -40,7 +40,7 @@
 ## 6. 网页图片拖拽采集
 
 - [x] 6.1 `POST /api/fetch/download`：`pageUrl` 放宽可选（缺省用图片 URL 自身作来源），补单测
-- [x] 6.2 `WallShell` drop 分发：`dragover` 按 `dataTransfer.types` 分流（内部标记 `application/x-desginseek-items` → 归类/排序；`text/uri-list`/`text/html` → 采集；`kind=file` → 上传），悬停遮罩文案「松开即入库」
+- [x] 6.2 `WallShell` drop 分发：`dragover` 按 `dataTransfer.types` 分流（内部标记 `application/x-designseek-items` → 归类/排序；`text/uri-list`/`text/html` → 采集；`kind=file` → 上传），悬停遮罩文案「松开即入库」
 - [x] 6.3 URL 采集执行：`text/uri-list` 优先提取、`text/html` 提取 `img src` 回退，批量调 download 端点，进度与失败提示走既有 `JobToasts`（与网页抓取一致）
 - [x] 6.4 位图/文件拖入走既有 `handleUpload`，重复提示「仍要保存」一致
 - [x] 6.5 走查增补：`pageUrl` 可选的批量下载直入库、拖入多 URL 单项失败不影响其余；drop 处理加临时日志，由用户在 Chrome 真实跨标签拖拽实测（含反爬站失败提示）后移除日志

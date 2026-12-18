@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 46 46">
-  <!-- DesginSeek favicon：侧栏品牌图形同款（渐变粗环 + 圆头柄）；独立文件用不了 CSS 变量，取主题实色 -->
+  <!-- DesignSeek favicon：侧栏品牌图形同款（渐变粗环 + 圆头柄）；独立文件用不了 CSS 变量，取主题实色 -->
   <defs>
     <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="16" y1="3" x2="22" y2="46">
       <stop offset="0" stop-color="#fba2fc"/>

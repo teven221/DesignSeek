@@ -3,7 +3,7 @@
 ## Decisions
 
 ### D1 侧栏收起态（w-14 icon 列）
-- 状态提升到 WallShell（`desginseek-sidebar` localStorage；main pl-60 ↔ pl-14 加 200ms padding 过渡）
+- 状态提升到 WallShell（`designseek-sidebar` localStorage；main pl-60 ↔ pl-14 加 200ms padding 过渡）
 - 收起态渲染简化导航（不渲染树组件）：分组大图标（素材库/标签/服务）+ 子项 icon 竖排；行 w-10 h-10 圆角 hover:bg-muted，选中 bg-accent-soft + text-accent-ink；原生 title 提示名称
 - 收起态保留核心浏览行为：scope 切换（全部/未分类/顶层分类）、tagScope（标签组/散标签色点）、网页搜索入口；新建/重命名/拖拽/取色等管理操作仅展开态提供
 - 顶层分类 icon：自选图标 + 主题色逻辑沿用 getCollectionIcon；标签无色时用 Tag 图标

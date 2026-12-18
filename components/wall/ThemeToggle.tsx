@@ -3,9 +3,9 @@
 import * as React from "react";
 import { Moon, Sun } from "lucide-react";
 // Theme toggle:
-// The html dark class decides light/dark (dual themes at token level); the choice is stored in localStorage["desginseek-theme"].
+// The html dark class decides light/dark (dual themes at token level); the choice is stored in localStorage["designseek-theme"].
 // layout has an anti-flash inline script with the same key that restores the class before hydration; this component only toggles.
-const THEME_KEY = "desginseek-theme";
+const THEME_KEY = "designseek-theme";
 
 export function ThemeToggle() {
   const [dark, setDark] = React.useState(false);

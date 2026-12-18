@@ -1,6 +1,6 @@
 {
-  "name": "desginseek",
-  "version": "1.9.6",
+  "name": "designseek",
+  "version": "1.9.7",
   "private": true,
   "scripts": {
     "dev": "next dev",

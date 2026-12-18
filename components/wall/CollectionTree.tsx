@@ -19,15 +19,15 @@ import { Palette } from "lucide-react";
 import { CollectionAppearanceDialog } from "./CollectionAppearanceDialog";
 
 // Collection tree: persistent "All / Uncategorized" nodes plus an expandable tree.
-// Drag cards onto a node to categorize (application/x-desginseek-items);
+// Drag cards onto a node to categorize (application/x-designseek-items);
 // drag a collection node to its top/bottom edges for insert-line reordering
 // (dropping a child on a top-level entry edge moves it out of its parent),
 // or to the center to nest it as a child. Expansion state persists in localStorage.
 
-const EXPAND_KEY = "desginseek-collection-tree-expanded";
+const EXPAND_KEY = "designseek-collection-tree-expanded";
 
-export const DRAG_ITEM_TYPE = "application/x-desginseek-items";
-export const DRAG_COLLECTION_TYPE = "application/x-desginseek-collection";
+export const DRAG_ITEM_TYPE = "application/x-designseek-items";
+export const DRAG_COLLECTION_TYPE = "application/x-designseek-collection";
 
 interface TreeNodeProps {
   node: CollectionRow;

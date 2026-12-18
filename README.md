@@ -1,4 +1,4 @@
-# DesginSeek
+# DesignSeek
 
 Self-hosted design inspiration board with visual retrieval.
 

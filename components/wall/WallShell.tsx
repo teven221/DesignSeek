@@ -131,7 +131,7 @@ function WallShellInner() {
   React.useEffect(() => {
     try {
       sidebarPrefRef.current = localStorage.getItem(
-        "desginseek-sidebar"
+        "designseek-sidebar"
       ) as "collapsed" | "expanded" | null;
     } catch {
       sidebarPrefRef.current = null;
@@ -154,7 +154,7 @@ function WallShellInner() {
     sidebarPrefRef.current = next ? "collapsed" : "expanded";
     setSidebarCollapsed(next);
     try {
-      localStorage.setItem("desginseek-sidebar", next ? "collapsed" : "expanded");
+      localStorage.setItem("designseek-sidebar", next ? "collapsed" : "expanded");
     } catch {
       // Preference only lasts for this session
     }

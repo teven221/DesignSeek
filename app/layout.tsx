@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "DesginSeek",
+  title: "DesignSeek",
   description: "私有化部署的设计灵感可视化检索站",
 };
 
@@ -23,7 +23,7 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              'try{if(localStorage.getItem("desginseek-theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}',
+              'try{if(localStorage.getItem("designseek-theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}',
           }}
         />
         {children}

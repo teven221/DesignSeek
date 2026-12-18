@@ -18,17 +18,17 @@ import { DRAG_ITEM_TYPE } from "./CollectionTree";
 // Tag group tree: one level of grouping — collapsible group nodes, tags inside
 // groups, and loose top-level tags. Clicking a node sets the browse scope
 // (?tag=<id>; a group matches the union of its tags' items). Drag semantics
-// mirror the collection tree (application/x-desginseek-tag / -tag-group):
+// mirror the collection tree (application/x-designseek-tag / -tag-group):
 //   tag onto tag edges = insert-line reorder (midpoint weights),
 //   tag onto group center = join group, group edges = insert at group head/tail,
 //   group onto group edges = reorder groups (groups cannot nest);
 // leaving a group = drag onto loose tags or another group;
-// tag nodes accept card drops for tagging (application/x-desginseek-items),
+// tag nodes accept card drops for tagging (application/x-designseek-items),
 // group nodes do not. Expansion state persists in localStorage.
 
-const TAG_EXPAND_KEY = "desginseek-tag-tree-expanded";
-export const DRAG_TAG_TYPE = "application/x-desginseek-tag";
-export const DRAG_TAG_GROUP_TYPE = "application/x-desginseek-tag-group";
+const TAG_EXPAND_KEY = "designseek-tag-tree-expanded";
+export const DRAG_TAG_TYPE = "application/x-designseek-tag";
+export const DRAG_TAG_GROUP_TYPE = "application/x-designseek-tag-group";
 
 interface TagNodeProps {
   tag: TagRow;

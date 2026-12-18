@@ -39,7 +39,7 @@
 ## 6. 集成校验
 
 - [x] 6.1 全链路走查：URL 抓取 → 关键词/标签/颜色组合检索 → 加入收藏集 → 编辑 → 删除，逐条对照三个 spec delta 的场景清单，验证：每个 Scenario 均有对应的实际观察结果记录
-- [x] 6.2 `openspec validate "add-desginseek-mvp" --strict` 通过，验证：命令退出码为 0
+- [x] 6.2 `openspec validate "add-designseek-mvp" --strict` 通过，验证：命令退出码为 0
 
 ## Workflow follow-up
 

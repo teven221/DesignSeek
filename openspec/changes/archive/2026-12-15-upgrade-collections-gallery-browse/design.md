@@ -64,7 +64,7 @@ UI 全部改用「分类」（按钮「加入分类」、空态文案、手册�
 
 图墙是统一的 drop 目标，分发依据 `dragover` 阶段可读的 `dataTransfer.types`（`getData` 按规范仅在 drop 时可读）：
 
-1. `types` 含内部自定义标记 `application/x-desginseek-items`（内部卡片拖拽时写入）→ 归类/排序处理；
+1. `types` 含内部自定义标记 `application/x-designseek-items`（内部卡片拖拽时写入）→ 归类/排序处理；
 2. 否则含 `text/uri-list` 或 `text/html` → 外部网页图片采集：URL 提取优先 `text/uri-list`，回退从 `text/html` 提取 `img src`；批量调 `POST /api/fetch/download` 建任务，进度走既有 `JobToasts`；
 3. 否则 `items` 中存在 `kind=file`（位图或本地文件）→ 取出 `File` 走既有 `handleUpload`（FormData 上传）。
 
@@ -73,7 +73,7 @@ UI 全部改用「分类」（按钮「加入分类」、空态文案、手册�
 - `POST /api/fetch/download` 的 `pageUrl` 放宽为可选，缺省用图片 URL 自身作来源记录（拖拽采集没有「来源页面」概念）。
 - 下载链路已有图片 MIME 校验与失败原因输出，拖入非图片 URL 会以「格式不支持/下载失败」逐项提示，与网页抓取体验一致，无安全新增面。
 - 拖入悬停反馈：现有文件拖拽的 `dragging` 遮罩复用，文案按分发结果显示「松开即入库」。
-- 内部标记命名不可被网页伪造出语义冲突：外部页面不会写入 `application/x-desginseek-*` 前缀类型，分发顺序先内后外。
+- 内部标记命名不可被网页伪造出语义冲突：外部页面不会写入 `application/x-designseek-*` 前缀类型，分发顺序先内后外。
 
 *验证边界（诚实声明）*：跨标签页拖拽的 `dataTransfer` 内容无法用自动化工具模拟人手产生，Chrome 标准行为为拖拽 `<img>` 携带 `text/uri-list` + `text/html`，实现后在 drop 处理加临时日志，由用户真实拖拽实测（含反爬站失败提示场景）；走查覆盖 API 层（`pageUrl` 可选的批量下载直入库）。
 

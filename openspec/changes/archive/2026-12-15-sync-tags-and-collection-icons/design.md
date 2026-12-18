@@ -41,7 +41,7 @@
 - **D6 范围状态（WallShell）**：scope 扩展为 `{ kind: 'all' | 'collection' | 'none' | 'tag', id }`；URL 互斥承载（`?collection=` 与 `?tag=` 互写，设一个清另一个）；useSearchParams + router.push（可回退）；`?tag=` 无效 id 显示「标签不存在」空态（复用分类不存在空态模式）。
 - **D7 自动补全（自制下拉，不用 datalist）**：数据源复用侧栏已有全量标签列表（GET /api/tags 含计数），无新请求。输入非空时取「名称包含输入串」前 8 个，高亮命中段；↑↓ 移动、Enter 选中、Esc 关闭；按光标所在逗号段替换。封装 `components/item/TagAutoComplete.tsx` 供详情页与批量弹窗复用。
 - **D8 批量打标弹窗（BulkTagDialog）**：操作条在「加入分类 / 批量删除」旁加「打标签」。弹窗 = TagAutoComplete 单输入 + 「添加 / 移除」segmented + 确认；调 bulk-tags，成功后整墙 refresh + 侧栏 reload；toast「已为 n 个条目添加/移除标签」。
-- **D9 拖拽通道扩展**：现有 drop 分发（内部归类 / 外部采集 / 文件上传）不动；标签树节点注册为新的内部 drop 目标——`dataTransfer` 含 `application/x-desginseek-items` 且落点是标签节点时，取出 dragIds 调 bulk-tags（add 该标签），成功 toast + 侧栏计数刷新；组节点不注册 drop，天然不触发。
+- **D9 拖拽通道扩展**：现有 drop 分发（内部归类 / 外部采集 / 文件上传）不动；标签树节点注册为新的内部 drop 目标——`dataTransfer` 含 `application/x-designseek-items` 且落点是标签节点时，取出 dragIds 调 bulk-tags（add 该标签），成功 toast + 侧栏计数刷新；组节点不注册 drop，天然不触发。
 - **D10 兼容与回退**：新列全可空；读取处 `color ?? null`、`groupId ?? null` 容错；图标 key 渲染查不到组件回退 Folder；`?tag=` 指向已删除标签/组时空态可回「全部」。
 
 ## Risks / Trade-offs

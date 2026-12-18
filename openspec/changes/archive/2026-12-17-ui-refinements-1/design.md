@@ -7,7 +7,7 @@
 - 上传按钮实例：`bg-border hover:bg-muted-foreground/15`（底色再深一档解决"太淡"，hover 用半透明前景叠加继续加深）
 
 ### D2 主题切换
-- layout `<head>` 加内联 script：读 `localStorage["desginseek-theme"]`，值为 dark 时给 html 加 `dark` class（hydration 前执行，防深色用户刷新闪白）；html 保留 `suppressHydrationWarning`
+- layout `<head>` 加内联 script：读 `localStorage["designseek-theme"]`，值为 dark 时给 html 加 `dark` class（hydration 前执行，防深色用户刷新闪白）；html 保留 `suppressHydrationWarning`
 - `components/wall/ThemeToggle.tsx`：mounted 后读 localStorage 定图标（Sun=当前浅色，Moon=当前深色），点击切换 class + 写 localStorage；按钮样式沿用行式 hover（rounded-md hover:bg-muted）
 - 位置：WallShell 第二行容器内 FilterBar 之后 `ml-auto`（筛选栏最右、网页抓取正下方）
 

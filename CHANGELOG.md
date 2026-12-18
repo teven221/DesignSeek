@@ -2,6 +2,10 @@
 
 所有显著变更记录在本文件。版本号自 v1.0.0（MVP）起补记，格式参照语义化版本。
 
+## v1.9.7 (2026-12-18)
+
+- Renamed the project to **DesignSeek** (typo fix) across code, branding, docs, storage keys and the GitHub repo
+
 ## v1.9.6 (2026-12-18)
 
 - Repository cleanup: all code comments translated to concise English and redundant/changelog-style comments removed across 76 files (~700 lines); README rewritten (project structure & features, no duplicated copy); openspec skills removed from the repo
@@ -78,7 +82,7 @@
 
 ## v1.0.0 (2026-12-14)
 
-- MVP 全栈交付（`add-desginseek-mvp`）：
+- MVP 全栈交付（`add-designseek-mvp`）：
   - 入库：拖拽 / 文件选择 / 剪贴板粘贴 / URL 抓取；png/jpeg/webp/gif/avif/svg，单文件 50MB；SHA-256 去重；入库队列状态可见
   - 图墙：瀑布流 + 滚动分页；关键词（标题/备注/标签/来源域名）+ 标签多选 AND + 主色筛选，组合取交集并实时计数
   - 整理：收藏集增删改、条目多归属、集内拖拽排序、批量操作、全局标签重命名合并

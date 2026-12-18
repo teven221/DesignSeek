@@ -6,8 +6,8 @@ import { originalPath, thumbFile } from "./storage";
 
 describe("sha256Hex", () => {
   it("同内容哈希一致，异内容哈希不同", () => {
-    const a = Buffer.from("desginseek");
-    const b = Buffer.from("desginseek");
+    const a = Buffer.from("designseek");
+    const b = Buffer.from("designseek");
     const c = Buffer.from("desgin-seek");
     expect(sha256Hex(a)).toBe(sha256Hex(b));
     expect(sha256Hex(a)).not.toBe(sha256Hex(c));

@@ -1,5 +1,5 @@
 /**
- * Integration check: runs end-to-end scenarios against a running DesginSeek instance.
+ * Integration check: runs end-to-end scenarios against a running DesignSeek instance.
  * Usage: start the app (dev or npm start, default BASE=http://localhost:3210), then
  * `node scripts/integration-check.mjs`. Teardown restores an empty database.
  */
