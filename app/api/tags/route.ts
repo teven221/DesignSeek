@@ -4,8 +4,8 @@ import { db } from "@/lib/db";
 import { item_tags, tag_groups, tags } from "@/lib/db/schema";
 import { isValidTagColor } from "@/lib/tag-colors";
 
-// 标签面板（task 2.2）：全局标签列表 + 重命名/改色/移组 + 删除
-// GET 返回 id/name/count + color/groupId（sync-tags-and-collection-icons）
+// Tag panel: global tag list + rename/recolor/regroup/delete
+// GET returns id/name/count plus color/groupId
 
 export async function GET() {
   const rows = await db
@@ -22,7 +22,7 @@ export async function GET() {
   return NextResponse.json({ tags: rows });
 }
 
-// 重命名 / 改色 / 移组 / 排序（同一端点，均可选传）
+// Rename / recolor / regroup / reorder in one endpoint; all fields optional
 export async function PATCH(req: Request) {
   let body: {
     id?: number;
@@ -59,7 +59,7 @@ export async function PATCH(req: Request) {
     if (!name) {
       return NextResponse.json({ error: "名称不能为空" }, { status: 400 });
     }
-    // 名称唯一：重命名撞名时合并到已存在标签（保留存活标签的颜色与分组，design D4）
+    // Names are unique: renaming into an existing tag merges into it, keeping that tag's color and group
     const [existing] = await db
       .select({ id: tags.id })
       .from(tags)
@@ -122,7 +122,7 @@ export async function PATCH(req: Request) {
   return NextResponse.json({ ok: true });
 }
 
-// 删除标签（sync-tags-and-collection-icons：解除全部条目关联后删除）
+// Delete tag: detach all item links first, then remove
 export async function DELETE(req: Request) {
   let body: { id?: number };
   try {

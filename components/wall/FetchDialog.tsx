@@ -13,7 +13,7 @@ interface AnalyzeResult {
   candidates: string[];
 }
 
-// URL 抓取流程（task 2.4 UI）：提交 URL → 勾选候选 → 入队下载
+// URL fetch flow: submit URL, pick candidates, queue downloads
 export function FetchDialog({
   open,
   onClose,

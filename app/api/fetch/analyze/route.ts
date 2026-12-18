@@ -4,7 +4,7 @@ import { ingest_jobs } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { analyzeHtml, domainOf, fetchPage, FetchError } from "@/lib/fetcher";
 
-// 页面分析（task 2.4）：提交 URL → 解析 og 与图片候选供用户勾选
+// Page analysis: submit a URL, parse og data and image candidates for selection
 export async function POST(req: Request) {
   let body: { url?: string };
   try {
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
       .where(eq(ingest_jobs.id, job.id));
 
     if (analysis.candidates.length === 0) {
-      // spec：页面无可用图片 → 明确提示
+      // No usable images on the page: return an explicit error
       return NextResponse.json(
         { error: "该页面未发现可保存的图片", jobId: job.id },
         { status: 422 }

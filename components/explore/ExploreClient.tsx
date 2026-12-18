@@ -11,8 +11,8 @@ import type {
 import { AggregateSearch } from "./AggregateSearch";
 import { RepoManager } from "./RepoManager";
 
-// 网页搜索页（task 3.1）：数据中枢 + 上下两区布局
-// 上区聚合直达搜索，下区网页仓库管理；两区共享同一份数据，改动后统一刷新
+// Web search page: data hub with a two-section layout
+// Aggregate search on top, repo management below; both share the same data, refreshed together on change
 
 export function ExploreClient() {
   const [categories, setCategories] = React.useState<WebCategoryRow[]>([]);
@@ -40,7 +40,7 @@ export function ExploreClient() {
 
   return (
     <div className="min-h-screen">
-      {/* 顶条：返回 + 标题 */}
+      {/* Top bar: back link + title */}
       <header className="sticky top-0 z-40 border-b border-border bg-background/95 px-6 py-3 backdrop-blur">
         <div className="flex items-center gap-3">
           <Link

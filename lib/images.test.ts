@@ -3,8 +3,8 @@ import sharp from "sharp";
 import { processImage } from "./images";
 import { rgbToOklch, oklchDistance, COLOR_MATCH_THRESHOLD } from "./color";
 
-// task 2.1：六种样张全部走通（avif 兼作解码冒烟）
-// 样张在测试内用 sharp 现生成，避免二进制 fixture 进仓库
+// All six sample formats processed end to end (avif doubles as a decode smoke test)
+// Samples are generated inline with sharp to avoid binary fixtures in the repo
 
 async function makeSample(format: "png" | "jpeg" | "webp" | "gif" | "avif") {
   return sharp({
@@ -43,7 +43,7 @@ describe("processImage", () => {
     const out = await processImage(makeSvg());
     expect(out.thumbBuffer.length).toBeGreaterThan(0);
     if (out.oklch === null) {
-      // 栅格化/取色失败的主色留空路径（spec 允许）
+      // Dominant color left null on rasterization/extraction failure (allowed path)
       expect(out.thumbExt).toBe("svg");
     } else {
       expect(out.oklch.l).toBeGreaterThan(0);

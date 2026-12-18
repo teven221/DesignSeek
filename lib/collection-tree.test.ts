@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { isDescendantOf, computeDescendantCounts } from "./collection-tree";
 
-// 分类树纯函数（upgrade-collections-gallery-browse task 2.5）：
-// 环校验（祖先判定）与子树计数——前端拖拽与服务端 PATCH 共用
+// Collection tree pure functions:
+// cycle check (ancestor test) and subtree counts, shared by frontend drag and server PATCH
 
 describe("isDescendantOf 环校验", () => {
-  // 树：1(顶层) → 2 → 3 → 4；5 为独立顶层
+  // Tree: 1 (root) -> 2 -> 3 -> 4; 5 is an independent root
   const flat = [
     { id: 1, parentId: null },
     { id: 2, parentId: 1 },
@@ -40,7 +40,7 @@ describe("isDescendantOf 环校验", () => {
 });
 
 describe("computeDescendantCounts 子树计数", () => {
-  // 树：根(A,直接2条) → 子(B,直接1条) → 孙(C,直接3条)；独立顶层 D 直接 4 条
+  // Tree: root A (2 items) -> child B (1) -> grandchild C (3); independent root D has 4
   const rows = [
     { id: 1, parentId: null, itemCount: 2 },
     { id: 2, parentId: 1, itemCount: 1 },
@@ -66,7 +66,7 @@ describe("computeDescendantCounts 子树计数", () => {
       { id: 2, parentId: 1 },
     ] as Array<{ id: number; parentId: number | null; itemCount?: number }>;
     const r = computeDescendantCounts(src);
-    expect(src.find((x) => x.id === 1)!.itemCount).toBe(1); // 原数组未被写入
+    expect(src.find((x) => x.id === 1)!.itemCount).toBe(1); // source array untouched
     expect(r.find((x) => x.id === 1)!.descendantCount).toBe(1);
   });
 });

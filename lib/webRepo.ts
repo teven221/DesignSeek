@@ -6,16 +6,16 @@ import { web_sites } from "@/lib/db/schema";
 import { absPath, iconFile } from "./storage";
 import { sha256Hex } from "./hash";
 
-// 网页仓库工具（add-web-repo-aggregate-search task 1.3）：
-// 搜索模板校验、icon 缩放处理、icon 文件引用计数清理
+// Web repo utilities:
+// search template validation, icon processing, and ref-counted icon file cleanup
 
-/** 站点 icon 统一 128×128（design D2），上限 5MB（spec：超限拒绝） */
+/** Site icons normalized to 128x128, max 5MB (larger uploads rejected) */
 export const ICON_SIZE = 128;
 export const MAX_ICON_SIZE = 5 * 1024 * 1024;
 
 /**
- * 搜索模板校验（task 1.3 / spec：非空必含 {query}，空值合法即书签站点）。
- * 返回错误文案；null = 合法。
+ * Validate search template: non-empty must contain {query}; empty means a bookmark-only site.
+ * Returns an error message, or null when valid.
  */
 export function validateSearchTemplate(
   template: string | null | undefined
@@ -27,15 +27,15 @@ export function validateSearchTemplate(
 }
 
 export interface ProcessedIcon {
-  /** 128×128 webp 编码结果 */
+  /** 128x128 webp encoded result */
   buffer: Buffer;
-  /** 内容哈希（对处理后的 webp 计算），文件命名与引用计数共用 */
+  /** Content hash of the processed webp, shared by file naming and ref-counting */
   hash: string;
 }
 
 /**
- * icon 处理（task 1.3 / design D2）：任意支持格式 → 128×128 cover webp。
- * 解码失败抛错，由调用方转 400（站点本体数据不受影响）。
+ * Icon processing: any supported format -> 128x128 cover webp.
+ * Throws on decode failure; callers map it to 400 (site data unaffected).
  */
 export async function processIcon(input: Buffer): Promise<ProcessedIcon> {
   const buffer = await sharp(input)
@@ -46,8 +46,8 @@ export async function processIcon(input: Buffer): Promise<ProcessedIcon> {
 }
 
 /**
- * icon 文件引用计数清理（task 1.3 / design D3）：
- * 该哈希已无任何站点引用时删除磁盘文件；仍有引用或多站点共享时保留。
+ * Ref-counted icon file cleanup:
+ * deletes the file when no site references the hash; keeps it while shared.
  */
 export async function pruneIconFile(hash: string | null | undefined) {
   if (!hash) return;
@@ -59,6 +59,6 @@ export async function pruneIconFile(hash: string | null | undefined) {
   try {
     await fs.unlink(absPath(iconFile(hash)));
   } catch {
-    // 文件已不存在即目标状态，忽略
+    // File already gone is the desired state; ignore
   }
 }

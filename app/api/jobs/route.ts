@@ -3,7 +3,7 @@ import { desc, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { ingest_jobs } from "@/lib/db/schema";
 
-// 任务状态查询（spec 2.5：进行中/成功/失败逐项可见）
+// Job status query: pending/running/success/failed visible per item
 export async function GET(req: Request) {
   const idsParam = new URL(req.url).searchParams.get("ids");
   if (!idsParam) {

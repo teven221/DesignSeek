@@ -3,7 +3,7 @@
 import { Check, AlertTriangle, Copy, X } from "lucide-react";
 import type { IngestJob } from "@/lib/types";
 
-// 入库任务状态提示（spec 2.5：进行中/成功/失败逐项可见）
+// Ingest job status toasts: pending/running/success/failed visible per item
 
 function payloadOf(job: IngestJob): Record<string, unknown> {
   try {

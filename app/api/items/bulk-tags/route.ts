@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 
-// 批量打标（sync-tags-and-collection-icons task 2.4）：POST { itemIds, add?, remove? }
-// 单事务内自动建缺失标签（add）并幂等关联/解除；已含标签的条目不受影响（不重复关联）；
-// 不存在的 itemIds 跳过不报错；remove 后按孤儿规则清理无引用标签（design D4）
-// 拖拽打标复用此端点（单卡即 itemIds: [id]，design D9）
+// Bulk tagging: POST { itemIds, add?, remove? }
+// In one transaction, creates missing tags (add) and idempotently attaches/detaches;
+// items already holding a tag are unaffected (no duplicate links);
+// non-existent itemIds are skipped without error; after remove, orphan tags are pruned
+// Drag tagging reuses this endpoint with itemIds: [id]
 
 const MAX_ITEMS = 500;
 
@@ -41,14 +42,14 @@ export async function POST(req: Request) {
   }
 
   const updated = await db.transaction((tx) => {
-    // 只处理真实存在的条目（不存在的 id 跳过，design D4）
+    // Only process items that actually exist (unknown ids are skipped)
     const existRows = tx.all<{ id: number }>(
       sql`SELECT id FROM items WHERE id IN (${sql.join(itemIds.map((id) => sql`${id}`), sql`, `)})`
     );
     const targets = existRows.map((r) => r.id);
     let touched = 0;
 
-    // add：建缺失标签（INSERT OR IGNORE 语义），返回全部目标标签 id
+    // add: create missing tags (INSERT OR IGNORE semantics) and collect target tag ids
     const addIds: number[] = [];
     for (const name of add) {
       const row = tx.all<{ id: number }>(
@@ -78,7 +79,7 @@ export async function POST(req: Request) {
       if (changed) touched += 1;
     }
 
-    // remove 后孤儿清理（spec：最后一个使用处移除后面板消失）
+    // Orphan cleanup after remove: tags with no remaining references are deleted
     tx.run(sql`DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM item_tags)`);
     return touched;
   });

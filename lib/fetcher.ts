@@ -1,6 +1,6 @@
 import * as cheerio from "cheerio";
 
-// URL 抓取服务（task 2.4 / design D6）：静态解析，不执行 JS
+// URL fetching service: static parsing only, no JS execution
 
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
@@ -14,7 +14,7 @@ export interface PageAnalysis {
 
 export class FetchError extends Error {}
 
-/** 拉取页面 HTML；不可达/超时抛 FetchError（spec：明确失败原因） */
+/** Fetches page HTML; throws FetchError when unreachable or timed out */
 export async function fetchPage(url: string): Promise<string> {
   let resp: Response;
   try {
@@ -44,7 +44,7 @@ function absoluteUrl(src: string, base: string): string | null {
   }
 }
 
-/** srcset 取最大宽度候选 */
+/** Picks the widest candidate from a srcset */
 export function largestFromSrcset(srcset: string): string | null {
   let best: { url: string; w: number } | null = null;
   for (const part of srcset.split(",")) {
@@ -56,22 +56,22 @@ export function largestFromSrcset(srcset: string): string | null {
   return best?.url ?? null;
 }
 
-/** 图片扩展名（裸 URL 兜底与直链判断用） */
+/** Image file extensions (for bare-URL fallback and direct-link checks) */
 const IMG_EXT_RE = /\.(?:png|jpe?g|webp|gif|avif|svg)(?:[?#].*)?$/i;
 
-/** 明确的占位/UI 装饰图（1x1、logo、favicon、sprite 之类），不值得进候选 */
+/** Obvious placeholder/UI decoration (1x1, logo, favicon, sprite, ...) excluded from candidates */
 const PLACEHOLDER_RE =
   /(?:^|\/)(?:1x1|2x2|pixel|blank|spacer|placeholder|loading|transparent|default-avatar)(?:[-_.]|$)|(?:^|\/)(?:logo|favicon|sprite|icon|icons|glyph|avatar[-_.]default)(?:[-_.s]|$)/i;
 
 /**
- * 还原 JSON 内嵌文本里的 URL 转义：
- * __NEXT_DATA__ 等 SSR 数据把 / 写成 \u002F 或 \/，不还原则正则匹配不到
+ * Restores escaped slashes in embedded JSON text: SSR payloads such as
+ * __NEXT_DATA__ write / as \u002F or \/ which would otherwise evade the URL regex.
  */
 function unescapeJsonText(s: string): string {
   return s.replace(/\\u002[fF]/g, "/").replace(/\\\//g, "/");
 }
 
-/** 懒加载属性：真实图片地址藏在这些 data-* 里，src 只是占位（增强解析，修复「未发现图片」） */
+/** Lazy-load attributes: the real image URL hides in these data-* keys while src is a placeholder */
 const LAZY_SRC_ATTRS = [
   "data-src",
   "data-original",
@@ -93,9 +93,10 @@ const LAZY_SRCSET_ATTRS = [
 ];
 
 /**
- * 提取 og 标题/描述与图片候选。来源优先级：
- * og/twitter meta → img（srcset 最大 → 懒加载属性 → src）→ picture source →
- * a[href] 图片直链 → 全文裸图片 URL 兜底（含 script 内嵌 JSON 态）。
+ * Extracts og title/description and image candidates. Priority:
+ * og/twitter meta → img (largest srcset → lazy attrs → src) → picture source →
+ * a[href] direct image links → bare image URLs anywhere in the document
+ * (including JSON embedded in scripts).
  */
 export function analyzeHtml(html: string, pageUrl: string): PageAnalysis {
   const $ = cheerio.load(html);
@@ -108,7 +109,7 @@ export function analyzeHtml(html: string, pageUrl: string): PageAnalysis {
     $('meta[name="description"]').attr("content")?.trim() ||
     "";
 
-  // 数组保序 + seen 去重：og 声明图排最前（通常是页面主图）
+  // Order-preserving dedupe: og-declared images come first (usually the hero image)
   const ordered: string[] = [];
   const seen = new Set<string>();
   const push = (src: string | undefined | null) => {
@@ -120,13 +121,13 @@ export function analyzeHtml(html: string, pageUrl: string): PageAnalysis {
     ordered.push(abs);
   };
 
-  // 1) meta 声明图（og:image、og:image:url、twitter:image 系列）
+  // 1) Meta-declared images (og:image, og:image:url, twitter:image variants)
   push($('meta[property="og:image"]').attr("content"));
   push($('meta[property="og:image:url"]').attr("content"));
   push($('meta[name="twitter:image"]').attr("content"));
   push($('meta[name="twitter:image:src"]').attr("content"));
 
-  // 2) img：srcset 最大 → 懒加载属性 → src 占位兜底
+  // 2) img: largest srcset → lazy attrs → src fallback
   $("img").each((_, el) => {
     const $el = $(el);
     const attrs = $el.attr() ?? {};
@@ -139,7 +140,7 @@ export function analyzeHtml(html: string, pageUrl: string): PageAnalysis {
     for (const key of LAZY_SRC_ATTRS) {
       if (attrs[key]) push(attrs[key]);
     }
-    // 通用兜底：非常规命名的 data-* 图片属性（各站自造名如 data-thumb、data-cover）
+    // Generic fallback: non-standard data-* image attributes (site-specific names like data-thumb)
     for (const [key, value] of Object.entries(attrs)) {
       if (!key.startsWith("data-") || seen.size > 400) continue;
       if (
@@ -154,20 +155,20 @@ export function analyzeHtml(html: string, pageUrl: string): PageAnalysis {
     push($el.attr("src"));
   });
 
-  // 3) picture/video 的 source[srcset]（响应式结构里 src 常缺失）
+  // 3) source[srcset] of picture/video (src is often missing in responsive markup)
   $("source").each((_, el) => {
     const srcset = $(el).attr("srcset");
     if (srcset) push(largestFromSrcset(srcset));
   });
 
-  // 4) 图片直链锚点（图床/相册页常见：<a href=".../x.jpg">）
+  // 4) Anchors linking directly to images (common on gallery pages)
   $("a[href]").each((_, el) => {
     const href = $(el).attr("href") ?? "";
     if (IMG_EXT_RE.test(href)) push(href);
   });
 
-  // 5) 全文裸图片 URL 兜底：JS 渲染壳的 HTML 里 img 为零，
-  //    但首屏数据常内嵌在 <script> JSON 里（__NEXT_DATA__ 等）
+  // 5) Bare image URLs anywhere in the document: JS-rendered shells often have
+  //    no <img>, but first-screen data is embedded as JSON in <script> tags.
   const unescaped = unescapeJsonText(html);
   const bareRe = /https?:\/\/[^\s"'<>\\)]+/g;
   for (const match of unescaped.match(bareRe) ?? []) {
@@ -188,8 +189,8 @@ export function domainOf(url: string): string {
 }
 
 /**
- * 下载单张图片：带 Referer + 浏览器 UA，失败重试一次（design D6/Risks）
- * 返回 buffer 与 mime；失败抛 FetchError
+ * Downloads a single image with Referer + browser UA, retrying once on
+ * failure. Returns the buffer and mime; throws FetchError on failure.
  */
 export async function downloadImage(
   url: string,

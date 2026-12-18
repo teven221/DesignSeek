@@ -5,21 +5,21 @@ import { ExternalLink, ImageOff, Search } from "lucide-react";
 import type { WebCategoryRow, WebSiteRow } from "@/lib/types";
 import { Input } from "@/components/ui/input";
 
-// 聚合直达搜索（task 3.3 / spec：关键词 + 单分类 + 勾选 ≤5 → ≤5 张直达卡片）
-// 链接在浏览器端拼接（design D4），点击新标签页打开该站搜索结果页
+// Aggregated direct search: keyword + one category + up to 5 picked sites -> up to 5 direct cards
+// Links are built client-side; clicking opens the site's search results in a new tab
 
 const MAX_PICK = 5;
 
-/** 模板填词：{query} → URL 编码后的关键词（可多处出现） */
+/** Template fill: {query} -> URL-encoded keyword (may appear multiple times) */
 function buildSearchUrl(template: string, keyword: string) {
   return template.replaceAll("{query}", encodeURIComponent(keyword));
 }
 
-/** 站点 icon：有图显示图，无图首字母占位（spec：界面不中断） */
+/** Site icon: show the image, fall back to the first letter */
 function SiteIcon({ site, size }: { site: WebSiteRow; size: number }) {
   if (site.iconUrl) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element -- 本地 API 流出的 icon，无需 next/image 优化
+      // eslint-disable-next-line @next/next/no-img-element -- icon served by the local API, no next/image needed
       <img
         src={site.iconUrl}
         alt=""
@@ -46,7 +46,7 @@ export function AggregateSearch({
   categories: WebCategoryRow[];
   sites: WebSiteRow[];
 }) {
-  // "" = 未分类
+  // "" = uncategorized
   const [categoryId, setCategoryId] = React.useState("");
   const [picked, setPicked] = React.useState<Set<number>>(new Set());
   const [keyword, setKeyword] = React.useState("");
@@ -103,7 +103,7 @@ export function AggregateSearch({
           该分类下还没有站点，先在下方仓库里添加。
         </p>
       ) : eligible.length === 0 ? (
-        // spec：分类下无可勾选站点时提示
+        // Shown when no site in the category has a search template
         <p className="mt-3 rounded-xs border border-border bg-surface-3 px-3 py-2 text-sm text-muted-foreground">
           <ImageOff className="mr-1 inline h-3.5 w-3.5" />
           该分类下的站点都没有登记搜索模板，无法参与聚合搜索（编辑站点补上模板即可）。
@@ -156,7 +156,7 @@ export function AggregateSearch({
         )}
       </div>
 
-      {/* 直达卡片：≤5 张（spec），点击新标签页打开 */}
+      {/* Direct cards: up to 5, opened in a new tab */}
       {q && pickedList.length > 0 && (
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
           {pickedList.map((s) => (

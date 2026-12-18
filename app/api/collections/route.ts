@@ -6,9 +6,9 @@ import { computeDescendantCounts } from "@/lib/collection-tree";
 import { isValidCollectionIcon } from "@/lib/collection-icons";
 import { isValidTagColor } from "@/lib/tag-colors";
 
-// 分类列表 + 创建（upgrade-collections-gallery-browse task 2.1）；?item=N 时附带该条目的归属标记（详情页用）
-// GET 返回平铺数组（含 parentId/sortOrder/itemCount/descendantCount + icon/color 标记），前端组树（design D3）
-// 另返回 totalCount（全部条目数）与 uncategorizedCount（未分类条目数），供侧栏常驻节点显示
+// Collection list + create; with ?item=N, also marks which collections contain that item (for the detail page)
+// GET returns a flat array (parentId/sortOrder/itemCount/descendantCount plus icon/color), consumed by the tree
+// Also returns totalCount and uncategorizedCount for the sidebar's permanent nodes
 
 export async function GET(req: Request) {
   const itemId = Number(new URL(req.url).searchParams.get("item"));
@@ -99,14 +99,14 @@ export async function POST(req: Request) {
   if (!name) {
     return NextResponse.json({ error: "名称不能为空" }, { status: 400 });
   }
-  // 标记白名单校验（sync-tags-and-collection-icons task 2.5）
+  // Validate icon/color against the whitelists
   if (body.icon !== undefined && !isValidCollectionIcon(body.icon)) {
     return NextResponse.json({ error: "图标不在预置清单内" }, { status: 400 });
   }
   if (body.color !== undefined && !isValidTagColor(body.color)) {
     return NextResponse.json({ error: "颜色不在预置色板内" }, { status: 400 });
   }
-  // 父分类校验（task 2.1）：指定时必须存在
+  // Parent collection must exist when given
   let parentId: number | null = null;
   if (body.parentId != null) {
     const pid = Number(body.parentId);
@@ -131,7 +131,7 @@ export async function POST(req: Request) {
   if (existing) {
     return NextResponse.json({ error: "同名分类已存在" }, { status: 409 });
   }
-  // 同级排序：追加到末尾（design D1 间断数值法）
+  // Sibling ordering: append to the end with gap numbering
   const siblings = await db.all<{ max_so: number | null }>(sql`
     SELECT MAX(sort_order) AS max_so FROM collections WHERE parent_id IS ${parentId}
   `);

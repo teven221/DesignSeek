@@ -3,8 +3,8 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { web_categories } from "@/lib/db/schema";
 
-// 网页仓库分类重命名 / 删除（task 2.1）
-// 删除分类时站点经外键 SET NULL 自动转入「未分类」，站点本身保留（spec）
+// Web repo category rename / delete
+// On delete, sites fall into "Uncategorized" via the FK SET NULL and are kept
 
 export async function PATCH(
   req: Request,

@@ -4,20 +4,20 @@ import { rgbToOklch, type Oklch } from "./color";
 export interface ProcessedImage {
   width: number | null;
   height: number | null;
-  /** 主色 oklch；提取失败为 null（SVG 栅格化失败等），入库不中断 */
+  /** Dominant color oklch; null on extraction failure (e.g. SVG rasterization), ingest continues */
   oklch: Oklch | null;
   thumbBuffer: Buffer;
-  /** 缩略图扩展名：常规 webp；SVG 栅格化失败时回退 svg 原样 */
+  /** Thumbnail extension: webp normally; falls back to svg as-is on rasterization failure */
   thumbExt: "webp" | "svg";
 }
 
 const THUMB_WIDTH = 400;
 
 /**
- * 主色提取（透明像素修正）：缩采样到 64×64 逐像素统计，跳过透明像素（alpha<128），
- * 取像素数最多的色桶平均色——「面积主导色」，与详情面板 ColorDistribution 同口径。
- * 原 sharp stats().dominant 会把透明背景当黑色统计，iconfont 等透明 PNG 的主色被存成极暗色（c≈0），
- * 导致颜色大类筛选失真，故弃用。
+ * Dominant color extraction (transparent-pixel corrected): downsample to 64x64, skip transparent pixels (alpha<128),
+ * take the average color of the largest bucket - the area-dominant color, matching ColorDistribution in the detail panel.
+ * sharp stats().dominant counts transparent backgrounds as black, storing near-black (c≈0) for transparent PNGs like iconfonts
+ * and skewing color-family filtering, so it is not used.
  */
 async function extractDominant(input: Buffer): Promise<Oklch | null> {
   const SIZE = 64;
@@ -32,7 +32,7 @@ async function extractDominant(input: Buffer): Promise<Oklch | null> {
   const buckets = new Map<number, { n: number; r: number; g: number; b: number }>();
   let total = 0;
   for (let i = 0; i + ch <= data.length; i += ch) {
-    if (data[i + 3] < 128) continue; // 透明像素不参与统计
+    if (data[i + 3] < 128) continue; // skip transparent pixels
     const r = data[i];
     const g = data[i + 1];
     const b = data[i + 2];
@@ -45,7 +45,7 @@ async function extractDominant(input: Buffer): Promise<Oklch | null> {
     buckets.set(key, e);
     total += 1;
   }
-  if (total === 0) return null; // 全透明图
+  if (total === 0) return null; // fully transparent image
   let best: { n: number; r: number; g: number; b: number } | null = null;
   for (const e of buckets.values()) {
     if (!best || e.n > best.n) best = e;
@@ -59,8 +59,8 @@ async function extractDominant(input: Buffer): Promise<Oklch | null> {
 }
 
 /**
- * 图像处理（task 2.1）：缩略图（webp 400px）、宽高、主色（面积主导色 → oklch）。
- * 任何一步失败都不得让入库整体失败——按 spec 降级（主色留空）。
+ * Image processing: thumbnail (webp 400px), dimensions, dominant color (area-dominant -> oklch).
+ * No single step may fail the whole ingest - degrade gracefully (color left null).
  */
 export async function processImage(input: Buffer): Promise<ProcessedImage> {
   let width: number | null = null;
@@ -74,10 +74,10 @@ export async function processImage(input: Buffer): Promise<ProcessedImage> {
     width = meta.width ?? null;
     height = meta.height ?? null;
   } catch {
-    // 元数据读不出，交给后面兜底
+    // Metadata unreadable; later steps handle it
   }
 
-  // 缩略图；SVG 栅格化失败时回退原文件作为缩略图（浏览器可直接渲染 SVG）
+  // Thumbnail; fall back to the original file when SVG rasterization fails (browsers render SVG directly)
   try {
     thumbBuffer = await sharp(input)
       .rotate()
@@ -89,7 +89,7 @@ export async function processImage(input: Buffer): Promise<ProcessedImage> {
     thumbExt = "svg";
   }
 
-  // 主色：面积主导色提取（透明像素修正）；失败留空
+  // Dominant color: area-dominant extraction (transparent-corrected); left null on failure
   try {
     oklch = await extractDominant(input);
   } catch {

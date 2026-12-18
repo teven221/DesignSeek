@@ -2,9 +2,9 @@
 
 import * as React from "react";
 import { Moon, Sun } from "lucide-react";
-// 主题切换（ui-refinements-1 task 2.1）：
-// html 的 dark class 决定深/浅色（token 层双主题）；选择存 localStorage["desginseek-theme"]。
-// layout 里有同 key 的防闪烁内联脚本，hydration 前先行恢复 class，本组件只负责切换。
+// Theme toggle:
+// The html dark class decides light/dark (dual themes at token level); the choice is stored in localStorage["desginseek-theme"].
+// layout has an anti-flash inline script with the same key that restores the class before hydration; this component only toggles.
 const THEME_KEY = "desginseek-theme";
 
 export function ThemeToggle() {
@@ -21,7 +21,7 @@ export function ThemeToggle() {
     try {
       localStorage.setItem(THEME_KEY, next ? "dark" : "light");
     } catch {
-      // 隐私模式等 localStorage 不可用时静默降级：仅本次会话生效
+      // Silently degrade when localStorage is unavailable (e.g. private mode): session-only
     }
   }
 

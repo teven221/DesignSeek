@@ -2,8 +2,8 @@ import { describe, it, expect } from "vitest";
 import { rgbToOklch } from "./color";
 import { COLOR_FAMILIES, familyOf, isFamilyKey, CHROMA_COLORFUL } from "./color-family";
 
-// 大类判定校准（color-family-filter task 1.2）：典型色实测归类正确
-// 数值依据 rgbToOklch 实测（见 change design D2 备注），边界微调只动 COLOR_FAMILIES 表
+// Family classification calibration: typical colors classify correctly
+// Values verified against rgbToOklch; boundary tweaks only touch the COLOR_FAMILIES table
 
 function familyOfHex(hex: string): string | null {
   const n = parseInt(hex.replace("#", ""), 16);
@@ -39,7 +39,7 @@ describe("familyOf 彩色大类", () => {
     expect(familyOfHex("#795548")).toBe("brown");
     expect(familyOfHex("#8b4513")).toBe("brown");
     expect(familyOfHex("#a0522d")).toBe("brown");
-    // 深红/砖红彩度 ≥ 0.135，即使色相落在棕区也归红
+    // Dark/brick reds have chroma >= 0.135 and stay red even when hue falls in the brown band
     expect(familyOfHex("#8b0000")).toBe("red");
     expect(familyOfHex("#b22222")).toBe("red");
   });
@@ -59,7 +59,7 @@ describe("familyOf 彩色大类", () => {
   it("绿：正绿、深绿、橄榄黄绿归黄", () => {
     expect(familyOfHex("#00ff00")).toBe("green");
     expect(familyOfHex("#006400")).toBe("green");
-    expect(familyOfHex("#808000")).toBe("yellow"); // 橄榄 h≈109.8
+    expect(familyOfHex("#808000")).toBe("yellow"); // olive h≈109.8
   });
 
   it("青：正青、teal", () => {
@@ -77,7 +77,7 @@ describe("familyOf 彩色大类", () => {
   it("紫：#800080（h≈328）归紫而非粉，lavender、品红归紫", () => {
     expect(familyOfHex("#800080")).toBe("purple");
     expect(familyOfHex("#9370db")).toBe("purple");
-    expect(familyOfHex("#ff00ff")).toBe("purple"); // 品红 h≈328 与紫同区
+    expect(familyOfHex("#ff00ff")).toBe("purple"); // magenta h≈328 shares the purple band
   });
 });
 
@@ -100,7 +100,7 @@ describe("familyOf 中性大类", () => {
 
 describe("familyOf 边界一致性", () => {
   it("彩色/中性分界与 CHROMA_COLORFUL 一致", () => {
-    // c 恰在阈值上下：阈值本身含彩度的色应归彩色类
+    // Chroma at the threshold: colors above it count as colorful
     expect(CHROMA_COLORFUL).toBe(0.04);
   });
 

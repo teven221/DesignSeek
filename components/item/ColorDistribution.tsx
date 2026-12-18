@@ -2,9 +2,9 @@
 
 import * as React from "react";
 
-// 图片主色分布（Billfish 式）：前端 canvas 把缩略图缩采样到 64×64 统计色桶（4bit/通道），
-// 取占比前 5 的桶渲染为横向分布条（宽度 = 占比）；悬浮色块显示色值。
-// 同源缩略图无跨域问题；提取失败（解码异常等）静默不显示。纯展示，不影响入库主色字段。
+// Dominant color distribution (Billfish-style): canvas downsamples the thumbnail to 64x64 and buckets colors (4 bits/channel),
+// rendering the top 5 buckets as a horizontal bar (width = share); hovering a block shows its hex value.
+// Same-origin thumbnails avoid CORS; extraction failures are silent. Display only, does not affect the stored dominant color.
 export function ColorDistribution({ src }: { src: string }) {
   const [colors, setColors] = React.useState<{ hex: string; ratio: number }[]>([]);
 
@@ -25,7 +25,7 @@ export function ColorDistribution({ src }: { src: string }) {
         const { data } = ctx.getImageData(0, 0, SIZE, SIZE);
         const buckets = new Map<number, { n: number; r: number; g: number; b: number }>();
         for (let i = 0; i < data.length; i += 4) {
-          if (data[i + 3] < 128) continue; // 透明像素不参与统计
+          if (data[i + 3] < 128) continue; // skip transparent pixels
           const r = data[i];
           const g = data[i + 1];
           const b = data[i + 2];
@@ -50,7 +50,7 @@ export function ColorDistribution({ src }: { src: string }) {
           }));
         if (!cancelled) setColors(top);
       } catch {
-        // 提取失败静默（保持无色条）
+        // Fail silently (no color bar)
       }
     };
     img.src = src;

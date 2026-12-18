@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { COLLECTION_ICONS, isValidCollectionIcon, getCollectionIcon } from "./collection-icons";
 
-// 分类图标清单（sync-tags-and-collection-icons task 1.4）：白名单校验——
-// icon 列存 key，服务端拒绝清单外的 key，前端按 key 取组件、未命中回退 Folder
+// Collection icon whitelist validation:
+// the icon column stores a key; the server rejects non-whitelisted keys; the frontend renders by key with a Folder fallback
 
 describe("isValidCollectionIcon", () => {
   it("null 与 undefined 合法（未设置/清除）", () => {
@@ -34,7 +34,7 @@ describe("COLLECTION_ICONS 清单", () => {
 
   it("每个图标组件存在（可渲染）", () => {
     for (const def of COLLECTION_ICONS) {
-      // lucide 图标是 forwardRef 对象（含 render），不是普通函数
+      // lucide icons are forwardRef objects (with render), not plain functions
       expect(def.icon).toBeTruthy();
     }
   });

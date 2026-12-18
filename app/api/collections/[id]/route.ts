@@ -6,11 +6,10 @@ import { isDescendantOf } from "@/lib/collection-tree";
 import { isValidCollectionIcon } from "@/lib/collection-icons";
 import { isValidTagColor } from "@/lib/tag-colors";
 
-// 分类重命名 / 换父 / 同级排序 / 标记（icon/color）/ 删除
-// （upgrade-collections-gallery-browse task 2.2/2.3 + sync-tags-and-collection-icons task 2.5）
-// 删除只解除分组关系（级联清 collection_items），条目本身保留；子分类提升一级（design D6）
+// Collection rename / reparent / sibling reorder / mark (icon/color) / delete
+// Delete only dissolves grouping (collection_items cascaded away); items are kept; children move up one level
 
-/** 环校验（design D6）：目标不得为自身后代；一次全量读分类（个人库规模小）后用共享纯函数判定 */
+/** Cycle check: the target must not be a descendant of itself; reads all collections (small personal library) and uses the shared pure helper */
 async function wouldCycle(self: number, targetParent: number): Promise<boolean> {
   const flat = await db
     .select({ id: collections.id, parentId: collections.parentId })
@@ -47,7 +46,7 @@ export async function PATCH(
     color: string | null;
   }> = {};
 
-  // 标记白名单校验（sync-tags-and-collection-icons task 2.5）：null 清除，非法 400
+  // Whitelist validation for icon/color: null clears, invalid returns 400
   if (body.icon !== undefined) {
     if (!isValidCollectionIcon(body.icon)) {
       return NextResponse.json({ error: "图标不在预置清单内" }, { status: 400 });
@@ -96,7 +95,7 @@ export async function PATCH(
       if (!parent) {
         return NextResponse.json({ error: "父分类不存在" }, { status: 400 });
       }
-      // 环校验（design D6）：目标不得为自身后代
+      // Cycle check: the target must not be a descendant of itself
       if (await wouldCycle(id, pid)) {
         return NextResponse.json({ error: "不能移动到自己的子分类下" }, { status: 400 });
       }
@@ -128,9 +127,9 @@ export async function DELETE(
   if (!Number.isInteger(id)) {
     return NextResponse.json({ error: "无效 id" }, { status: 400 });
   }
-  // 事务内：子分类提升到被删者的父级（design D6），再删该行（collection_items 级联清理，条目不动）
-  // 注意：better-sqlite3 驱动的事务回调必须同步执行（不能 async），
-  // 且每个语句都要显式调用执行器（.run()），否则构建器不会执行、事务空提交
+  // In a transaction: promote children to the deleted collection's parent, then delete the row (collection_items cascaded, items untouched)
+  // Note: better-sqlite3 transaction callbacks must be synchronous (not async),
+  // and every statement needs an explicit executor call (.run()), otherwise the builder never executes and the transaction commits empty
   await db.transaction((tx) => {
     tx.run(sql`
       UPDATE collections SET parent_id = (SELECT parent_id FROM collections WHERE id = ${id})

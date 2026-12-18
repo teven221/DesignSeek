@@ -6,7 +6,7 @@ import { domainOf, downloadImage } from "@/lib/fetcher";
 import { ingestBuffer } from "@/lib/ingest";
 import { enqueue } from "@/lib/queue";
 
-// 批量下载入库（task 2.4/2.5）：选中的候选图进入进程内队列，逐项建 job
+// Batch download: selected candidate images enter an in-process queue, one job each
 export async function POST(req: Request) {
   let body: {
     pageUrl?: string;
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "缺少 urls" }, { status: 400 });
   }
 
-  // 拖拽采集（task 6.1）：没有来源页面时，用图片 URL 自身作来源记录
+  // Drag-and-drop capture: with no source page, record the image URL itself as the source
   const effectivePageUrl = pageUrl || urls[0];
   const domain = domainOf(effectivePageUrl);
   const created: number[] = [];
@@ -46,7 +46,7 @@ export async function POST(req: Request) {
       .returning({ id: ingest_jobs.id });
     created.push(job.id);
 
-    // 队列里执行：单项失败只标记该 job，不影响其余（spec 2.5）
+    // Runs in the queue: a single failure marks only its own job
     enqueue(async () => {
       try {
         const { buffer, mime } = await downloadImage(url, effectivePageUrl);

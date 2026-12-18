@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { item_tags, items, tags } from "@/lib/db/schema";
 import { deleteItem } from "@/lib/ingest";
 
-// 条目详情 / 编辑 / 删除（task 3.5）
+// Item detail / edit / delete
 
 async function loadItem(id: number) {
   const [row] = await db.select().from(items).where(eq(items.id, id)).limit(1);
@@ -44,13 +44,13 @@ export async function GET(
       height: row.height,
       fileSize: row.file_size,
       createdAt: row.created_at,
-      // 对象数组（sync-tags-and-collection-icons task 2.3）：与列表接口一致，带 id/color
+      // Tag objects with id/color, consistent with the list endpoint
       tags: itemTags,
     },
   });
 }
 
-// 编辑标题/描述/标签（spec 3.5：修改后详情与搜索立即生效）
+// Edit title/description/tags; changes take effect in detail and search immediately
 export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -90,7 +90,7 @@ export async function PATCH(
 
   if (Array.isArray(body.tags)) {
     const names = [...new Set(body.tags.map((t) => t.trim()).filter(Boolean))];
-    // 全量替换该条目的标签集
+    // Fully replace this item's tag set
     await db.delete(item_tags).where(eq(item_tags.item_id, id));
     for (const name of names) {
       const [tag] = await db
@@ -103,7 +103,7 @@ export async function PATCH(
         .values({ item_id: id, tag_id: tag.id })
         .onConflictDoNothing();
     }
-    // 清理孤儿标签（最后一个使用处移除后面板消失，spec 4.4）
+    // Prune orphan tags with no remaining references
     await db.run(sql`
       DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM item_tags)
     `);
@@ -113,7 +113,7 @@ export async function PATCH(
   return NextResponse.json({ ok: true });
 }
 
-// 删除（spec 3.5：图墙/搜索/收藏集消失，磁盘原图与缩略图一并清除）
+// Delete: removes the item from wall/search/collections and its files from disk
 export async function DELETE(
   _req: Request,
   { params }: { params: Promise<{ id: string }> }

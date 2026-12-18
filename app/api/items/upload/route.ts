@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { ALLOWED_MIME, ingestBuffer, MAX_FILE_SIZE } from "@/lib/ingest";
 
-// 图片上传（task 2.3）：multipart files[]，逐个入库并返回逐项结果
+// Image upload: multipart files[], ingested one by one with per-file results
 export async function POST(req: Request) {
   const force = new URL(req.url).searchParams.get("force") === "1";
 
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
       continue;
     }
     const buffer = Buffer.from(await file.arrayBuffer());
-    // 本地上传标题缺省 = 文件名去扩展名（spec）
+    // Default title for local uploads = filename without extension
     const title = file.name.replace(/\.[^.]+$/, "");
     const result = await ingestBuffer({
       buffer,

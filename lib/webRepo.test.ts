@@ -7,8 +7,8 @@ import {
   MAX_ICON_SIZE,
 } from "./webRepo";
 
-// task 2.4：模板校验与 icon 处理（纯函数层）
-// 引用计数清理依赖真实 DB 与文件系统，由集成走查覆盖（task 4.1）
+// Template validation and icon processing (pure function layer)
+// Ref-count cleanup needs a real DB and filesystem and is covered by integration checks
 
 describe("validateSearchTemplate", () => {
   it("含 {query} 占位符合法", () => {
@@ -53,7 +53,7 @@ describe("processIcon", () => {
       .toBuffer();
   }
 
-  // 纯色样张：不同颜色代表不同内容（尺寸不同但同色的裁剪结果一致，不能用来验证哈希差异）
+  // Solid-color samples: different colors mean different content (same-color crops are identical, so they cannot prove hash differences)
   function makeColored(r: number, g: number, b: number) {
     return sharp({
       create: { width: 640, height: 480, channels: 3, background: { r, g, b } },

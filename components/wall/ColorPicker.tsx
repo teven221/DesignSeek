@@ -4,8 +4,8 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { COLOR_FAMILIES, type FamilyKey } from "@/lib/color-family";
 
-// 主色筛选器（color-family-filter）：12 个颜色大类色板 + 自定义取色（原生取色器）
-// 三态：null=全部 / family=大类 / hex=自定义具体色（走近距离感知匹配）
+// Dominant color filter: 12 color-family swatches + custom color (native picker)
+// Three states: null=all / family=one family / hex=custom exact color (matched by perceptual distance)
 
 export type ColorFilter =
   | { mode: "family"; key: FamilyKey }
@@ -48,7 +48,7 @@ export function ColorPicker({
           title={`${f.name}色系`}
         />
       ))}
-      {/* 自定义取色：值只在运行时产生，源码无裸色值 */}
+      {/* Custom color: the value only appears at runtime, no raw color in source */}
       <input
         type="color"
         onChange={(e) => onChange({ mode: "hex", hex: e.target.value })}

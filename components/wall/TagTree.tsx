@@ -15,16 +15,16 @@ import type { TagGroupRow, TagRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DRAG_ITEM_TYPE } from "./CollectionTree";
 
-// 标签组树（sync-tags-and-collection-icons task 3.1/3.2 + region-tags-and-tag-tree-drag 重做）：
-// 一层分组——组节点（folder，可折叠）+ 组内标签 + 顶层散标签；
-// 点击节点 = 浏览范围（?tag=<id>，组 = 组内标签素材并集）；
-// 拖拽三段语义与分类树一致（application/x-desginseek-tag / -tag-group）：
-//   标签拖到标签上/下边缘 = 插入线排序（浮点均值；散标签中间按半分归入边缘语义），
-//   标签拖到组名中间 = 入组（高亮框）、组名上/下边缘 = 插入组内头/尾（跨组即换组），
-//   组名拖到组名上/下边缘 = 组间排序（中间按半分归入边缘语义，组不可嵌套）；
-// 原小型投放区「拖到此处移出组」已删除——出组 = 拖到顶层散标签序列或其它组；
-// 标签节点为卡片拖拽打标落点（application/x-desginseek-items），组节点不是（design D9）
-// 展开状态存 localStorage
+// Tag group tree: one level of grouping — collapsible group nodes, tags inside
+// groups, and loose top-level tags. Clicking a node sets the browse scope
+// (?tag=<id>; a group matches the union of its tags' items). Drag semantics
+// mirror the collection tree (application/x-desginseek-tag / -tag-group):
+//   tag onto tag edges = insert-line reorder (midpoint weights),
+//   tag onto group center = join group, group edges = insert at group head/tail,
+//   group onto group edges = reorder groups (groups cannot nest);
+// leaving a group = drag onto loose tags or another group;
+// tag nodes accept card drops for tagging (application/x-desginseek-items),
+// group nodes do not. Expansion state persists in localStorage.
 
 const TAG_EXPAND_KEY = "desginseek-tag-tree-expanded";
 export const DRAG_TAG_TYPE = "application/x-desginseek-tag";
@@ -42,7 +42,7 @@ interface TagNodeProps {
   onAssignTags: (itemIds: number[], tagName: string) => void;
   dropItemsRef: React.MutableRefObject<number[]>;
   dropTagRef: React.MutableRefObject<number | null>;
-  /** 边缘落点排序（region-tags-and-tag-tree-drag task 4.1）：均值计算在 TagTree 层 */
+  /** Edge-drop reorder; the mean-weight calculation lives in TagTree */
   onTagDrop: (dragId: number, target: TagRow, pos: "before" | "after") => void;
 }
 
@@ -61,7 +61,7 @@ function TagNode(props: TagNodeProps) {
     dropTagRef,
     onTagDrop,
   } = props;
-  // drop 反馈：卡片拖入 = 整行高亮；标签拖源 = 上/下插入线（中间按半分归入边缘语义）
+  // Drop feedback: cards highlight the row; tag drags show edge insert lines
   const [dropKind, setDropKind] = React.useState<
     "item" | "before" | "after" | null
   >(null);
@@ -93,13 +93,13 @@ function TagNode(props: TagNodeProps) {
         e.stopPropagation();
         setDropKind(null);
         if (kind === "item") {
-          // 卡片拖入 = 拖拽打标（design D9）
+          // Card drop = apply this tag to the dragged items
           const ids = dropItemsRef.current;
           dropItemsRef.current = [];
           if (ids.length > 0) onAssignTags(ids, tag.name);
           return;
         }
-        // 标签边缘排序（含跨组：分组归属随目标标签，均值权重）
+        // Tag edge reorder (cross-group moves inherit the target's group; midpoint weights)
         const tid = dropTagRef.current;
         dropTagRef.current = null;
         if (tid != null && tid !== tag.id) onTagDrop(tid, tag, kind);
@@ -151,7 +151,7 @@ function TagNode(props: TagNodeProps) {
             {tag.count}
           </span>
         </button>
-        {/* 悬停操作：移出组（仅组内）/ 重命名 / 删除 */}
+        {/* Hover actions: remove from group (in-group only) / rename / delete */}
         <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
           {inGroup && (
             <button
@@ -203,7 +203,7 @@ export function TagTree({
   onTagsChanged: () => void;
   onAssignTags: (itemIds: number[], tagName: string) => void;
   dropItemsRef: React.MutableRefObject<number[]>;
-  /** 站酷式分组布局时传 false：标题由 Sidebar 分组行承担（zcool-light-redesign） */
+  /** Pass false in grouped sidebar layouts where the sidebar renders the heading */
   showHeader?: boolean;
 }) {
   const [expanded, setExpanded] = React.useState<Set<number>>(() => {
@@ -217,7 +217,7 @@ export function TagTree({
   });
   const dropTagRef = React.useRef<number | null>(null);
   const dropGroupRef = React.useRef<number | null>(null);
-  // 组名行 drop 反馈：标签拖源 head/in/tail；组名拖源 group-before/group-after
+  // Group-row drop feedback: tag drags use head/in/tail; group drags use before/after
   const [groupDropKind, setGroupDropKind] = React.useState<
     "tag-head" | "tag-in" | "tag-tail" | "group-before" | "group-after" | null
   >(null);
@@ -243,8 +243,9 @@ export function TagTree({
   );
 
   /**
-   * 标签边缘落点（task 4.1/4.2）：排序权重取相邻兄弟均值（sort_order 为浮点可细分），
-   * 无前/后兄弟退回 ±5；分组归属随目标标签——跨组拖拽一次完成换组 + 排序
+   * Tag edge drop: sort weight = midpoint of neighboring siblings (float
+   * sort_order, ±5 fallback); group membership follows the target tag, so a
+   * cross-group drag completes move + reorder in one step.
    */
   const moveTag = async (
     dragId: number,
@@ -272,7 +273,7 @@ export function TagTree({
     onTagsChanged();
   };
 
-  /** 标签落到组名（task 4.3）：head/tail = 组内头/尾，in = 入组（排组内末尾） */
+  /** Tag dropped on a group name: head/tail = group start/end, in = join at the end */
   const moveTagToGroup = async (
     dragId: number,
     group: TagGroupRow,
@@ -298,7 +299,7 @@ export function TagTree({
     onTagsChanged();
   };
 
-  /** 组间边缘落点（task 4.3）：组排序权重取相邻组均值，无前/后组退回 ±5 */
+  /** Group edge drop: sort weight = midpoint of neighboring groups, ±5 fallback */
   const moveGroup = async (
     dragGroupId: number,
     target: TagGroupRow,
@@ -325,7 +326,7 @@ export function TagTree({
     onTagsChanged();
   };
 
-  /** 组名行三段判定（task 4.3）：标签拖源上/中/下 = 组内头/入组/组内尾；组名拖源按半分归入前后（不可嵌套） */
+  /** Group-row hit zones: tag drags → head/in/tail; group drags → before/after (no nesting) */
   function groupDragOverKind(e: React.DragEvent) {
     const arr = Array.from(e.dataTransfer.types);
     const isTag = arr.includes(DRAG_TAG_TYPE);
@@ -380,7 +381,7 @@ export function TagTree({
     if (!window.confirm(`删除标签组「${g.name}」？组内标签回到顶层，不受其他影响。`))
       return;
     await fetch(`/api/tag-groups/${g.id}`, { method: "DELETE" });
-    // 正在浏览该组则回全部
+    // Reset scope if the deleted group was being browsed
     if (tagScopeId === g.id) onTagScope(null);
     onTagsChanged();
   }
@@ -438,7 +439,6 @@ export function TagTree({
         <p className="px-1 text-sm text-muted-foreground">暂无标签</p>
       )}
 
-      {/* 组节点 */}
       <div className="flex flex-col">
         {groups.map((g) => {
           const members = byGroup.get(g.id) ?? [];
@@ -468,7 +468,6 @@ export function TagTree({
                   e.stopPropagation();
                   setGroupDropKind(null);
                   if (k === "group-before" || k === "group-after") {
-                    // 组间排序
                     const gid = dropGroupRef.current;
                     dropGroupRef.current = null;
                     if (gid != null && gid !== g.id)
@@ -478,7 +477,7 @@ export function TagTree({
                   const tid = dropTagRef.current;
                   dropTagRef.current = null;
                   if (tid == null) return;
-                  // head/tail = 组内头/尾（跨组即换组）；in = 入组（组内末尾）
+                  // head/tail = group start/end (cross-group move); in = join at the end
                   void moveTagToGroup(
                     tid,
                     g,
@@ -584,7 +583,7 @@ export function TagTree({
           );
         })}
 
-        {/* 顶层散标签 */}
+        {/* Loose top-level tags */}
         {loose.map((t) => (
           <TagNode
             key={t.id}
@@ -603,7 +602,7 @@ export function TagTree({
           />
         ))}
 
-        {/* 新建标签组入口（showHeader=false 时标题行 ➕ 由本虚行替代） */}
+        {/* New-group entry row for headerless layouts */}
         <button
           onClick={createGroup}
           className="side-row mt-0.5 flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-sm text-muted-foreground hover:text-foreground"

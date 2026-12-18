@@ -1,4 +1,4 @@
-// 进程内任务队列（design D6）：小并发，单项失败不影响其他任务
+// In-process task queue: small concurrency, one failure does not affect other tasks
 type Task = () => Promise<void>;
 
 const queue: Task[] = [];
@@ -14,7 +14,7 @@ function pump(): void {
   while (active < CONCURRENCY && queue.length > 0) {
     const task = queue.shift()!;
     active += 1;
-    // 每个任务自带错误处理；这里兜底保证队列不被打断
+    // Tasks handle their own errors; this catch is a safety net so the queue never stalls
     task()
       .catch(() => {})
       .finally(() => {

@@ -4,7 +4,7 @@ import * as schema from "./schema";
 import { DB_PATH, ensureDataDirs } from "@/lib/storage";
 
 declare global {
-  // dev 模式下模块热重载会重复创建连接，挂在 globalThis 上复用
+  // Dev-mode HMR recreates connections; stash on globalThis to reuse
   // eslint-disable-next-line no-var
   var __dsdb: BetterSQLite3Database<typeof schema> | undefined;
 }

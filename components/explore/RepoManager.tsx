@@ -10,10 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 
-// 网页仓库管理（task 3.2）：分类增删改 + 站点卡片（icon 上传/替换/移除）
-// 删除分类不删站点（spec：站点转「未分类」）；重名分类拒绝（409）
+// Web repo management: category CRUD + site cards (icon upload/replace/remove)
+// Deleting a category keeps its sites (they move to "Uncategorized"); duplicate names are rejected with 409
 
-/** 域名展示；非法 URL 原样显示 */
+/** Display hostname; fall back to the raw URL when invalid */
 function hostnameOf(url: string) {
   try {
     return new URL(url).hostname;
@@ -23,11 +23,11 @@ function hostnameOf(url: string) {
 }
 
 interface SiteFormState {
-  id: number | null; // null = 新建
+  id: number | null; // null = create
   name: string;
   url: string;
   searchTemplate: string;
-  categoryId: string; // "" = 未分类
+  categoryId: string; // "" = uncategorized
   iconUrl: string | null;
 }
 
@@ -96,7 +96,7 @@ export function RepoManager({
   }
 
   async function deleteCategory(c: WebCategoryRow) {
-    // spec：删除分类只解除归属，站点转「未分类」
+    // Deleting a category only clears membership; sites move to "Uncategorized"
     if (
       !window.confirm(
         `删除分类「${c.name}」？其中 ${c.siteCount} 个站点会转入「未分类」，不会被删除。`
@@ -164,7 +164,7 @@ export function RepoManager({
         siteId = data.site.id;
       }
 
-      // icon：新文件优先上传；否则按「移除」标记处理（需要站点 id，新建流程先建站再传）
+      // Icon: upload the new file first; otherwise honor the remove flag (needs a site id, so create-then-upload for new sites)
       if (iconFile && siteId !== null) {
         const fd = new FormData();
         fd.append("file", iconFile);
@@ -199,7 +199,7 @@ export function RepoManager({
     <section aria-label="网页仓库">
       <h2 className="mb-3 text-sm font-medium">网页仓库</h2>
 
-      {/* 空仓库引导（spec：空态引导） */}
+      {/* Empty repo onboarding */}
       {isEmpty ? (
         <div className="rounded-xs border border-dashed border-border p-10 text-center">
           <p className="mb-4 text-sm text-muted-foreground">
@@ -209,7 +209,7 @@ export function RepoManager({
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_1fr]">
-          {/* 分类列 */}
+          {/* Category column */}
           <div className="flex flex-col gap-1">
             <div className="mb-1 flex items-center justify-between">
               <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -275,7 +275,7 @@ export function RepoManager({
             </div>
           </div>
 
-          {/* 站点网格 */}
+          {/* Site grid */}
           <div>
             <div className="mb-3 flex items-center justify-between">
               <span className="text-xs text-muted-foreground">
@@ -297,7 +297,7 @@ export function RepoManager({
                     key={s.id}
                     className="group flex items-center gap-2.5 rounded-xs border border-border bg-card p-2.5"
                   >
-                    {/* 点卡片主体 = 新标签打开站点首页（书签站点的唯一用途，有模板站点同样可直达首页） */}
+                    {/* Clicking the card body opens the site home in a new tab (works for bookmark and template sites alike) */}
                     <a
                       href={s.url}
                       target="_blank"
@@ -306,7 +306,7 @@ export function RepoManager({
                       className="flex min-w-0 flex-1 items-center gap-2.5"
                     >
                     {s.iconUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- 本地 API 流出的 icon
+                      // eslint-disable-next-line @next/next/no-img-element -- icon served by the local API
                       <img
                         src={s.iconUrl}
                         alt=""
@@ -360,7 +360,7 @@ export function RepoManager({
         </div>
       )}
 
-      {/* 添加 / 编辑站点弹层 */}
+      {/* Add / edit site dialog */}
       <Dialog
         open={form !== null}
         onClose={() => setForm(null)}
@@ -415,11 +415,11 @@ export function RepoManager({
               </select>
             </label>
 
-            {/* icon 区：预览 + 上传 + 移除 */}
+            {/* Icon area: preview + upload + remove */}
             <div className="flex items-center gap-3">
               <span className="text-sm">icon</span>
               {iconFile ? (
-                // eslint-disable-next-line @next/next/no-img-element -- 本地待上传文件
+                // eslint-disable-next-line @next/next/no-img-element -- local file pending upload
                 <img
                   src={URL.createObjectURL(iconFile)}
                   alt=""
@@ -428,7 +428,7 @@ export function RepoManager({
                   className="rounded-xs bg-surface-3 object-contain"
                 />
               ) : form.iconUrl && !iconRemove ? (
-                // eslint-disable-next-line @next/next/no-img-element -- 本地 API 流出的 icon
+                // eslint-disable-next-line @next/next/no-img-element -- icon served by the local API
                 <img
                   src={form.iconUrl}
                   alt=""

@@ -46,8 +46,8 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-// 分类标记图标清单（sync-tags-and-collection-icons D3）：约 40 个设计相关线性图标。
-// icon 列存 key 字符串，前端按 key 取组件渲染；未命中回退 Folder（脏值容错）。
+// Collection icon whitelist: ~40 design-related outline icons.
+// The icon column stores a key; the frontend renders by key; unknown keys fall back to Folder.
 
 export interface CollectionIconDef {
   key: string;
@@ -104,7 +104,7 @@ export const COLLECTION_ICONS: CollectionIconDef[] = [
 
 const VALID_KEYS = new Set(COLLECTION_ICONS.map((c) => c.key));
 
-/** 服务端白名单校验：null 合法（未设置/清除），否则必须是清单内 key */
+/** Server-side whitelist validation: null is valid (unset/clear), otherwise must be a whitelisted key */
 export function isValidCollectionIcon(value: unknown): boolean {
   if (value === null || value === undefined) return true;
   if (typeof value !== "string") return false;

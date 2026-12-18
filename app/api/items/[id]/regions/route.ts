@@ -3,15 +3,15 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { items, item_regions } from "@/lib/db/schema";
 
-// 图片区域标注 CRUD（region-tags-and-tag-tree-drag task 2.1，design D3）：
-// GET 列表 / POST 新建 / PATCH 改名 / DELETE（?regionId=）
-// 坐标为相对原图的归一化值（0–1），越界 clamp 到界内；w/h 必须 > 0
+// Region annotation CRUD:
+// GET list / POST create / PATCH rename / DELETE (?regionId=)
+// Coords are normalized (0-1) relative to the original image, clamped to bounds; w/h must be > 0
 
 function idFrom(params: Promise<{ id: string }>) {
   return params.then(({ id }) => Number(id));
 }
 
-/** 坐标折算：非数字返回 null（400），越界 clamp 到 [0,1] */
+/** Parse coord: null for non-numeric (mapped to 400), clamped to [0,1] */
 function clampCoord(v: unknown): number | null {
   const n = Number(v);
   if (!Number.isFinite(n)) return null;
@@ -78,7 +78,7 @@ export async function POST(
   if (!(await itemExists(id))) {
     return NextResponse.json({ error: "条目不存在" }, { status: 404 });
   }
-  // 宽高 clamp 到不超过图片边界
+  // Clamp w/h to stay within the image bounds
   const cw = Math.min(w, 1 - x);
   const ch = Math.min(h, 1 - y);
   const [row] = await db

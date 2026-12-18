@@ -1,8 +1,9 @@
-// 结构化筛选维度（filter-dims-v2）：导入时间 today/week/month + 类型多选 + 文件大小阈值单选
-// 纯函数生成 SQL 片段；维度间由调用方 AND；无法识别的档位值一律忽略
+// Structured filter dimensions: import date (today/week/month), format
+// multi-select, file-size thresholds. Pure functions produce SQL fragments;
+// the caller ANDs dimensions; unrecognized values are ignored.
 import { sql, type SQL } from "drizzle-orm";
 
-// ---------- 档位常量表 ----------
+// ---------- Preset constants ----------
 
 export type DatePreset = "today" | "week" | "month";
 export type FormatKey = "png" | "jpeg" | "webp" | "gif" | "avif" | "svg";
@@ -14,7 +15,7 @@ export const DATE_PRESETS: Record<DatePreset, { label: string }> = {
   month: { label: "本月" },
 };
 
-/** 格式 key → mime（jpg 前端展示为 jpeg，mime 规范化 image/jpeg） */
+/** Format key → mime (jpg displays as jpeg; mime normalized to image/jpeg) */
 export const FORMAT_MIMES: Record<FormatKey, string> = {
   png: "image/png",
   jpeg: "image/jpeg",
@@ -25,9 +26,9 @@ export const FORMAT_MIMES: Record<FormatKey, string> = {
 };
 
 /**
- * 文件大小档位（互斥区间，filesize-band-filter）：
- * 边界约定为「大于下界且不超过上界」——恰好 1MB 归 ≤1MB，恰好 10MB 归 1~10MB，
- * 每个体积恰好落入一个档位，选项间零歧义。
+ * File-size bands (mutually exclusive): a size is in a band when
+ * > min AND <= max, so exactly 1MB falls into ≤1MB and exactly 10MB into
+ * 1~10MB — every size matches exactly one band.
  */
 export const FILE_SIZE_BANDS: Record<
   FileSizeKey,
@@ -41,7 +42,7 @@ export const FILE_SIZE_BANDS: Record<
 
 export const FILE_SIZE_KEYS = Object.keys(FILE_SIZE_BANDS) as FileSizeKey[];
 
-// ---------- 解析（无效值忽略） ----------
+// ---------- Parsing (invalid values ignored) ----------
 
 export function parseDatePreset(v: string | undefined): DatePreset | null {
   return v && v in DATE_PRESETS ? (v as DatePreset) : null;
@@ -63,11 +64,12 @@ export function parseFileSizeKeys(v: string | undefined): FileSizeKey[] {
   return parseMulti(v, FILE_SIZE_KEYS);
 }
 
-// ---------- 档位起点计算 ----------
+// ---------- Cutoff computation ----------
 
 /**
- * 本机时区的零点 → UTC ISO 字符串（与 items.created_at 的存储格式一致，
- * 同格式 ISO 字典序即时间序）。服务跑在用户本机，Node 时区即用户时区。
+ * Local midnight → UTC ISO string, matching the items.created_at storage
+ * format so ISO string ordering equals time ordering. The server runs on the
+ * user's machine, so Node's timezone is the user's.
  */
 function localMidnightUtcIso(now: Date, offsetDays: number, monthStart = false): string {
   const d = monthStart
@@ -76,28 +78,28 @@ function localMidnightUtcIso(now: Date, offsetDays: number, monthStart = false):
   return d.toISOString();
 }
 
-/** 导入时间档位起点（UTC ISO）：今日=本日零点；本周=本周一零点；本月=本月 1 号零点 */
+/** Import-date cutoff (UTC ISO): today = local midnight, week = Monday, month = the 1st */
 export function dateCutoffIso(preset: DatePreset): string {
   const now = new Date();
   switch (preset) {
     case "today":
       return localMidnightUtcIso(now, 0);
     case "week":
-      // getDay(): 0=周日；换算成「周一=0」的天数偏移
+      // getDay(): 0 = Sunday; convert to a Monday-based day offset
       return localMidnightUtcIso(now, (now.getDay() + 6) % 7);
     case "month":
       return localMidnightUtcIso(now, 0, true);
   }
 }
 
-// ---------- SQL 片段生成 ----------
+// ---------- SQL fragment builders ----------
 
-/** 导入时间：created_at >= 档位起点 */
+/** Import date: created_at >= cutoff */
 export function dateSql(preset: DatePreset): SQL {
   return sql`i.created_at >= ${dateCutoffIso(preset)}`;
 }
 
-/** 类型：mime IN (…) */
+/** Format: mime IN (…) */
 export function formatSql(keys: FormatKey[]): SQL {
   if (keys.length === 0) return sql``;
   const mimes = keys.map((k) => FORMAT_MIMES[k]);
@@ -107,7 +109,7 @@ export function formatSql(keys: FormatKey[]): SQL {
   )})`;
 }
 
-/** 文件大小：多选互斥区间，档内 `> min AND <= max`，档间 OR */
+/** File size: mutually exclusive bands, `> min AND <= max` within a band, OR between bands */
 export function fileSizeSql(keys: FileSizeKey[]): SQL {
   if (keys.length === 0) return sql``;
   const bands = keys.map((k) => {

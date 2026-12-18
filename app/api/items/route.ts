@@ -17,7 +17,7 @@ import {
   type FileSizeKey,
 } from "@/lib/filters";
 
-// 条目列表（task 3.1–3.6）：分页 + 关键词/标签/颜色组合筛选（交集）+ 结果计数
+// Item list: pagination + keyword/tag/color filters (AND semantics) + total count
 
 function parseColorToOklch(hex: string) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
@@ -57,8 +57,8 @@ export async function GET(req: Request) {
       : undefined;
   const collectionInvalid =
     collectionRaw && !collectionNone && !(Number(collectionRaw) > 0);
-  // 标签浏览范围（sync-tags-and-collection-icons task 2.3）：tag=<id>，
-  // 服务端判别标签（单标签 EXISTS）或标签组（组内标签集 OR 并集）；无效 id 空集
+  // Tag browse scope (tag=<id>): the server resolves a single tag (EXISTS) or
+  // a group (union of member tags); invalid ids yield an empty set
   const tagScopeRaw = sp.get("tag");
   const tagScopeId =
     tagScopeRaw && Number(tagScopeRaw) > 0 ? Number(tagScopeRaw) : undefined;
@@ -68,7 +68,7 @@ export async function GET(req: Request) {
 
   const conditions: SQL[] = [];
 
-  // 关键词：命中标题/描述/来源域名/标签/区域标注名，多词 AND（spec 3.2 + region-tags-and-tag-tree-drag）
+  // Keywords: match title/description/source domain/tag names/region labels, terms ANDed
   if (q) {
     for (const term of q.split(/\s+/).filter(Boolean)) {
       const like = `%${term}%`;
@@ -82,7 +82,7 @@ export async function GET(req: Request) {
     }
   }
 
-  // 标签 AND（spec 3.3）：条目必须同时含全部所选标签
+  // Tag AND: items must contain every selected tag
   if (tagFilter && tagFilter.length > 0) {
     conditions.push(
       sql`(SELECT COUNT(DISTINCT t.name) FROM item_tags it JOIN tags t ON t.id = it.tag_id
@@ -90,9 +90,9 @@ export async function GET(req: Request) {
     );
   }
 
-  // 主色筛选（color-family-filter）：family= 大类优先，color= 具体色其次，同传互斥
-  // 大类 = 宽分区，SQL 一次判定（无需应用层精筛）；具体色保留「粗筛 + 感知距离精筛」
-  // 无效 family key / 无效 color 一律忽略（视为未应用颜色筛选）
+  // Color filter: family= (broad bucket, resolved entirely in SQL) takes
+  // precedence over color= (coarse SQL pre-filter + perceptual-distance
+  // refinement). Invalid values are ignored (no color filter applied).
   const familyRaw = sp.get("family") || undefined;
   const familyKey: FamilyKey | null =
     familyRaw && isFamilyKey(familyRaw) ? familyRaw : null;
@@ -109,8 +109,8 @@ export async function GET(req: Request) {
     );
   }
 
-  // 结构化筛选维度（filter-dims-v2）：date=today/week/month、format 多值、filesize 单选阈值
-  // 无效档位值解析时忽略，空选项不生成条件
+  // Structured filters: date=today/week/month, multi-value format, filesize thresholds.
+  // Invalid values are dropped at parse time; empty options add no condition.
   const datePreset = parseDatePreset(sp.get("date") || undefined);
   if (datePreset) conditions.push(dateSql(datePreset));
 
@@ -123,8 +123,9 @@ export async function GET(req: Request) {
   const fileSizeKeys = parseMulti<FileSizeKey>(sp.get("filesize") || undefined, FILE_SIZE_KEYS);
   if (fileSizeKeys.length > 0) conditions.push(fileSizeSql(fileSizeKeys));
 
-  // 标签浏览范围（sync-tags-and-collection-icons task 2.3）：与 collection 范围互斥
-  // （tag 存在时忽略 collection，前端保证互斥、服务端兜底）；组存在但为空组 → 并集为空集
+  // Tag browse scope is mutually exclusive with collection scope: when tag= is
+  // present, collection= is ignored (frontend enforces, server backs up);
+  // an empty group yields an empty union.
   let tagScopeApplied = false;
   if (tagScopeId != null) {
     const [hitTag] = await db
@@ -159,10 +160,10 @@ export async function GET(req: Request) {
     tagScopeApplied = true;
   }
 
-  // 范围过滤（upgrade-collections-gallery-browse task 2.4 + 用户反馈修复）：
-  // collection=<id> 命中该分类**及其全部子分类**（子树并集，与侧栏的子树计数一致）；
-  // collection=none 未分类（不属于任何分类）；无效 id 返回空集；
-  // tag= 存在时 collection 被忽略（tag 优先，前端保证互斥、服务端兜底）
+  // Scope filter: collection=<id> matches the collection and its entire
+  // subtree (union, consistent with sidebar subtree counts);
+  // collection=none = uncategorized; invalid ids return an empty set;
+  // tag= takes precedence over collection=.
   let scopeIdList: ReturnType<typeof sql.join> | null = null;
   if (!tagScopeApplied) {
     if (collectionNone) {
@@ -200,14 +201,16 @@ export async function GET(req: Request) {
   const whereClause =
     conditions.length > 0 ? sql` WHERE ${sql.join(conditions, sql` AND `)}` : sql``;
 
-  // 分类内人工排序仅在无关键词/标签/主色筛选时生效（task 3.5：有筛选按相关序、禁用拖拽排序）
+  // Manual in-collection ordering applies only without keyword/tag/color filters; filtered views disable drag-sort
   const hasActiveFilter = Boolean(
     q || (tagFilter && tagFilter.length > 0) || target
   );
 
-  // 排序（task 3.5）：分类范围内按「子树内最靠前的归属位置」升序；其余按入库时间倒序。
-  // JOIN 必须在 WHERE 之前（SQL 语法顺序）：集内序子查询别名为 ci_sort；
-  // MIN(sort_order)：条目直接归属父分类时用父序，仅归属子分类时用其在子分类中的序
+  // Ordering: inside a collection, ascending by the earliest position across
+  // the subtree; otherwise by created_at descending. The JOIN must precede
+  // WHERE (SQL syntax order); the in-collection subquery is aliased ci_sort,
+  // and MIN(sort_order) picks the parent's order for direct members or the
+  // child's order otherwise.
   const inCollection = collectionId != null && !hasActiveFilter;
   const joinCiSort = inCollection
     ? sql`JOIN (SELECT item_id, MIN(sort_order) AS sort_order FROM collection_items WHERE collection_id IN (${scopeIdList}) GROUP BY item_id) ci_sort ON ci_sort.item_id = i.id`
@@ -226,7 +229,7 @@ export async function GET(req: Request) {
   let total: number;
 
   if (target) {
-    // 有颜色筛选时先取全量粗筛结果，应用层精筛后切片，保证计数与结果一致（spec 3.6）
+    // With a color filter: fetch all coarse matches, refine in JS, then slice so count matches rows
     const all = (await db.all<Row>(selectBase)).filter(
       (r) =>
         r.oklch_l !== null &&
@@ -247,7 +250,7 @@ export async function GET(req: Request) {
     total = countRes?.n ?? 0;
   }
 
-  // 附带标签（对象数组含 id/name/color，sync-tags-and-collection-icons task 2.3）
+  // Attach tags (array of { id, name, color })
   const ids = rows.map((r) => r.id);
   const tagMap = new Map<number, { id: number; name: string; color: string | null }[]>();
   if (ids.length > 0) {

@@ -1,6 +1,6 @@
-// 标记色板（sync-tags-and-collection-icons D2）：标签与分类共用同一套预定义色。
-// 限定 12 色而非自由取色：视觉统一、一眼可辨，且与条目主色筛选（oklch 自动提取）语义分开。
-// 亮度取语义色 400 档：在深浅两套主题下都有足够对比。
+// Tag palette: tags and collections share one predefined color set.
+// Limited to 12 colors instead of free picking: visually consistent, and semantically separate from item dominant-color filtering (oklch auto-extraction).
+// Brightness at the 400 shade: enough contrast in both light and dark themes.
 
 export interface TagColor {
   key: string;
@@ -25,7 +25,7 @@ export const TAG_COLORS: TagColor[] = [
 
 const VALID_HEXES = new Set(TAG_COLORS.map((c) => c.hex.toLowerCase()));
 
-/** 服务端白名单校验：null 合法（未设置/清除），否则必须是色板内 hex */
+/** Server-side whitelist validation: null is valid (unset/clear), otherwise must be a palette hex */
 export function isValidTagColor(value: unknown): boolean {
   if (value === null || value === undefined) return true;
   if (typeof value !== "string") return false;

@@ -4,11 +4,11 @@ import * as React from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// 图片区域标注叠加层（region-tags-and-tag-tree-drag task 3.1，design D4）：
-// 坐标为相对原图的归一化值（0–1），叠加层与原图同尺寸（外层 inline-block 贴 img），
-// 任意窗口尺寸/缩放比例等比折算不错位；框选模式：mousedown 拖出预览矩形 → 松手 prompt 命名 → POST；
-// 非框选模式：常显已存区域（名称角标），hover 出改名/删除小按钮
-// 区域数据由父组件（详情面板）持有并传入：右栏 chips 与图上标注共用一份状态
+// Region annotation overlay:
+// Coords are normalized (0-1) relative to the original image; the overlay matches the image size (parent inline-block wrapping the img),
+// so it scales correctly at any window size; box mode: drag a preview rect, then prompt for a name and POST;
+// non-box mode: show the highlighted region with a name badge and hover rename/delete buttons
+// Region data is owned by the parent (detail panel); sidebar chips and image annotations share one state
 
 export interface Region {
   id: number;
@@ -26,7 +26,7 @@ interface Draft {
   y1: number;
 }
 
-/** 屏幕坐标 → 相对叠加层的归一化坐标（clamp 到 0–1） */
+/** Screen coords -> normalized coords relative to the overlay (clamped to 0-1) */
 function norm(
   rect: DOMRect,
   e: { clientX: number; clientY: number }
@@ -47,10 +47,10 @@ export function RegionOverlay({
   itemId: number;
   active: boolean;
   regions: Region[];
-  /** 右栏 chip 悬浮高亮的区域 id（非框选模式只显示这一个区域框） */
+  /** Region id highlighted by a hovering sidebar chip (only this box shows in non-box mode) */
   highlightId?: number | null;
   onRefresh: () => void;
-  /** 有效框选结束（命名保存或取消）后回调：面板借此自动退出框选模式 */
+  /** Called after a valid box selection ends (saved or cancelled): the panel exits box mode */
   onDone?: () => void;
 }) {
   const [draft, setDraft] = React.useState<Draft | null>(null);
@@ -59,7 +59,7 @@ export function RegionOverlay({
   function onPointerDown(e: React.PointerEvent) {
     if (!active || e.button !== 0 || !boxRef.current) return;
     e.preventDefault();
-    // 捕获指针：拖出图片范围后 move/up 仍派发到本层
+    // Capture the pointer: move/up still dispatch to this layer outside the image
     e.currentTarget.setPointerCapture(e.pointerId);
     const [x, y] = norm(boxRef.current.getBoundingClientRect(), e);
     setDraft({ x0: x, y0: y, x1: x, y1: y });
@@ -78,9 +78,9 @@ export function RegionOverlay({
     const w = Math.abs(draft.x1 - draft.x0);
     const h = Math.abs(draft.y1 - draft.y0);
     setDraft(null);
-    // 近似点选按无效框选拒绝（spec：w/h 过小不产生记录），不退出框选模式
+    // Tiny selections are rejected as invalid (no record for too-small w/h) and box mode stays on
     if (w < 0.02 || h < 0.02) return;
-    // 有效框选结束：无论命名保存还是取消，都退出框选模式（onDone 由面板处理）
+    // Valid selection ended: exit box mode whether saved or cancelled (handled via onDone)
     const done = () => onDone?.();
     const label = window.prompt("区域名称（如：人物、狗）");
     if (!label || !label.trim()) {
@@ -119,7 +119,7 @@ export function RegionOverlay({
   }
 
   return (
-    // overflow-hidden 配合预览矩形的 9999px 投影：框选区域外变成半透明暗色，框内清晰可见
+    // overflow-hidden plus the preview rect's 9999px shadow dims everything outside the selection while inside stays clear
     <div
       ref={boxRef}
       className={cn(
@@ -130,7 +130,7 @@ export function RegionOverlay({
       onPointerMove={onPointerMove}
       onPointerUp={() => void finishDraft()}
     >
-      {/* 框选预览矩形：区域本身完全透明，四周盖半透明暗遮罩，不挡要框的内容 */}
+      {/* Box selection preview rect: fully transparent inside, semi-transparent dark mask outside */}
       {draft && (
         <div
           aria-hidden
@@ -144,8 +144,8 @@ export function RegionOverlay({
           }}
         />
       )}
-      {/* 已存区域：默认全部隐藏；仅当右栏 chip 悬浮（highlightId 匹配）时显示该区域，
-          细边框 + 名称角标，内部透明不遮内容 */}
+      {/* Saved regions hidden by default; shown only while a sidebar chip hovers (highlightId match),
+          thin border + name badge, transparent inside */}
       {regions
         .filter((r) => !active && r.id === highlightId)
         .map((r) => (

@@ -3,9 +3,9 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { tag_groups } from "@/lib/db/schema";
 
-// 标签组重命名/排序 + 删除（sync-tags-and-collection-icons task 2.1）
-// 删除组只解散分组：先应用层把组内标签回顶层（tags.group_id = NULL），再删组行；
-// tags.group_id 的 FK ON DELETE SET NULL 仅作兜底（design D1）
+// Tag group rename/reorder + delete
+// Deleting a group only dissolves it: tags first move back to top level (tags.group_id = NULL), then the group row is removed;
+// the FK ON DELETE SET NULL on tags.group_id is only a fallback
 
 export async function PATCH(
   req: Request,
@@ -78,8 +78,8 @@ export async function DELETE(
   if (!current) {
     return NextResponse.json({ error: "标签组不存在" }, { status: 404 });
   }
-  // 事务内：组内标签先回顶层（解散，标签与颜色保留），再删组行
-  // 注意：better-sqlite3 事务回调必须同步执行，且语句要显式 .run()（实施期踩坑记录）
+  // In a transaction: release the group's tags to top level first (tags and colors kept), then delete the group row
+  // Note: better-sqlite3 transaction callbacks must run synchronously and statements need explicit .run()
   const released = await db.transaction((tx) => {
     const res = tx.run(
       sql`UPDATE tags SET group_id = NULL WHERE group_id = ${id}`

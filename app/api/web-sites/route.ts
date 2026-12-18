@@ -4,9 +4,9 @@ import { db } from "@/lib/db";
 import { web_categories, web_sites } from "@/lib/db/schema";
 import { validateSearchTemplate } from "@/lib/webRepo";
 
-// 网页仓库站点（task 2.2）：列表（按分类过滤）/ 登记
+// Web repo sites: list (filterable by category) and create
 
-// 行 → 前端形状：icon 转可直接用的 URL（design D7：走现有静态服务）
+// Map row to frontend shape: icon becomes a directly usable URL via the static file service
 function toSummary(row: typeof web_sites.$inferSelect) {
   return {
     id: row.id,
@@ -68,7 +68,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: templateError }, { status: 422 });
   }
 
-  // 分类可空（未分类）；给了 id 必须真实存在
+  // Category is nullable (uncategorized); a given id must exist
   const categoryId =
     body.categoryId === undefined || body.categoryId === null
       ? null

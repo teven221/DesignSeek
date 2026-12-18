@@ -11,8 +11,8 @@ import {
 } from "@/lib/webRepo";
 import { absPath, iconFile } from "@/lib/storage";
 
-// 站点 icon 上传替换 / 移除（task 2.3 / design D2-D3）
-// 统一缩放 128×128 webp；多站点共享同一内容哈希文件，替换时旧文件按引用计数清理
+// Site icon upload/replace and removal
+// Icons are normalized to 128x128 webp; sites share one file per content hash, and replaced files are ref-count pruned
 
 async function loadSite(id: number) {
   const [site] = await db
@@ -72,7 +72,7 @@ export async function POST(
     return NextResponse.json({ error: "图片解码失败" }, { status: 422 });
   }
 
-  // 内容哈希命名：同图多站点直接复用同一文件（D3）
+  // Content-hash naming: sites with the same image reuse the same file
   const rel = iconFile(processed.hash);
   try {
     await fs.access(absPath(rel));
@@ -86,7 +86,7 @@ export async function POST(
     .update(web_sites)
     .set({ icon_path: rel, icon_hash: processed.hash })
     .where(eq(web_sites.id, id));
-  // 旧 icon 引用计数清理（新文件已挂到本站点，count 按旧哈希算）
+  // Ref-count prune of the old icon (new file already attached; count computed on the old hash)
   if (oldHash && oldHash !== processed.hash) {
     await pruneIconFile(oldHash);
   }

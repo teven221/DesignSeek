@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { TAG_COLORS, isValidTagColor, getTagColorByHex } from "./tag-colors";
 
-// 标记色板（sync-tags-and-collection-icons task 1.3）：白名单校验——
-// null 合法（未设置/清除），非色板 hex 一律拒绝，服务端与前端共用
+// Tag palette whitelist validation:
+// null is valid (unset/clear), non-palette hex is rejected; shared by server and frontend
 
 describe("isValidTagColor", () => {
   it("null 与 undefined 合法（未设置/清除）", () => {

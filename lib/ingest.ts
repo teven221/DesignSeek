@@ -11,7 +11,7 @@ import {
   thumbFile,
 } from "./storage";
 
-export const MAX_FILE_SIZE = 50 * 1024 * 1024; // spec：单文件 50MB 上限
+export const MAX_FILE_SIZE = 50 * 1024 * 1024; // single-file limit 50MB
 export const ALLOWED_MIME = new Set([
   "image/png",
   "image/jpeg",
@@ -29,15 +29,15 @@ export type IngestResult =
 export interface IngestInput {
   buffer: Buffer;
   mime: string;
-  /** 命中重复时是否仍保存（spec 2.6：默认跳过，可强制） */
+  /** Whether to save anyway on a duplicate hit (default skip, force to override) */
   force?: boolean;
-  /** 来源：域名或「本地上传」 */
+  /** Source: a domain or the local-upload marker */
   source: string;
   sourceUrl?: string | null;
-  /** 标题缺省：URL 抓取用 og:title，本地上传用文件名去扩展名 */
+  /** Default title: og:title for URL fetches, filename without extension for local uploads */
   title?: string;
   description?: string;
-  /** 下载类任务走队列，需要预先登记 job 时传 id */
+  /** Pre-registered job id when the download flow enqueues first */
   jobId?: number;
   kind: "upload" | "fetch_download";
 }
@@ -56,9 +56,9 @@ export function extForMime(mime: string): string | null {
 }
 
 /**
- * 单条素材入库（task 2.3–2.6 共用核心）：
- * 校验 → 哈希查重 → 图像处理 → 落盘 → 建条目 → 记录任务状态。
- * 单条失败返回 failed，绝不抛出——批量互不影响（spec 2.5）。
+ * Ingest a single asset (shared core for upload and download flows):
+ * validate -> hash dedup -> image processing -> write files -> insert item -> record job status.
+ * A single failure returns failed and never throws, so batch items are unaffected.
  */
 export async function ingestBuffer(input: IngestInput): Promise<IngestResult> {
   ensureDataDirs();
@@ -99,7 +99,7 @@ export async function ingestBuffer(input: IngestInput): Promise<IngestResult> {
   };
 
   try {
-    // 格式与大小校验（spec：非法格式与超限文件被拒）
+    // Format and size validation: invalid formats and oversized files are rejected
     if (!ALLOWED_MIME.has(input.mime.split(";")[0].trim().toLowerCase())) {
       const error = `不支持的格式：${input.mime}`;
       await finish("failed", { error });
@@ -111,7 +111,7 @@ export async function ingestBuffer(input: IngestInput): Promise<IngestResult> {
       return { status: "failed", error };
     }
 
-    // 去重（spec 2.6：内容哈希命中默认跳过，可强制保存）
+    // Dedup: a content-hash hit skips by default, force saves anyway
     const hash = sha256Hex(input.buffer);
     if (!input.force) {
       const [existing] = await db
@@ -164,7 +164,7 @@ export async function ingestBuffer(input: IngestInput): Promise<IngestResult> {
   }
 }
 
-/** 删除条目（task 3.5）：磁盘文件仅在无其他条目共享同一内容哈希时清除 */
+/** Delete an item: disk files removed only when no other item shares the content hash */
 export async function deleteItem(itemId: number): Promise<{ ok: boolean; error?: string }> {
   try {
     const [row] = await db
@@ -179,7 +179,7 @@ export async function deleteItem(itemId: number): Promise<{ ok: boolean; error?:
 
     await db.delete(items).where(eq(items.id, itemId));
 
-    // 孤儿标签清理：条目删除后无人引用的标签从面板消失（spec 4.4）
+    // Orphan tag cleanup: tags with no remaining references disappear from the panel
     await db.run(sql`DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM item_tags)`);
 
     const [shared] = await db

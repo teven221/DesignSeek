@@ -4,8 +4,8 @@ import { db } from "@/lib/db";
 import { web_categories, web_sites } from "@/lib/db/schema";
 import { pruneIconFile, validateSearchTemplate } from "@/lib/webRepo";
 
-// 网页仓库站点编辑 / 删除（task 2.2）
-// 删除站点时 icon 文件走引用计数清理（design D3），其他站点共享同一 icon 不受影响
+// Web repo site update / delete
+// On delete, the icon file is pruned by ref-count; sites sharing the same icon are unaffected
 
 function toSummary(row: typeof web_sites.$inferSelect) {
   return {
@@ -74,7 +74,7 @@ export async function PATCH(
     updates.search_template = template;
   }
   if (body.categoryId !== undefined) {
-    // null = 移入「未分类」（spec：站点可在分类间移动）
+    // null = move to uncategorized
     const categoryId =
       body.categoryId === null ? null : Number(body.categoryId);
     if (categoryId !== null && !Number.isInteger(categoryId)) {
@@ -123,7 +123,7 @@ export async function DELETE(
     return NextResponse.json({ error: "站点不存在" }, { status: 404 });
   }
   await db.delete(web_sites).where(eq(web_sites.id, id));
-  // 行已删，按旧哈希做引用计数清理（count=0 才删文件）
+  // Row deleted; ref-count prune by old hash (file removed only at count=0)
   await pruneIconFile(existing.icon_hash);
   return NextResponse.json({ ok: true });
 }

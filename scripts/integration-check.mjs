@@ -1,18 +1,7 @@
 /**
- * 集成走查（task 6.1）：对着运行中的 DesginSeek 实例跑全链路场景。
- *
- * 用法：
- *   1. 启动应用（dev 或 npm start），默认 BASE=http://localhost:3210
- *   2. node scripts/integration-check.mjs
- *
- * 覆盖：上传三格式/去重/强制保存/非法与超限拒绝、URL 抓取（分析/下载/失败原因/
- * 单项失败不影响批量/重复跳过）、关键词多词 AND、来源域名命中、标签 AND 与
- * 组合筛选、主色筛选、分页、收藏集增删改/多归属/排序持久化/移出、编辑即时生效、
- * 删除（库与磁盘文件同步消失）、孤儿标签清理、网页仓库（分类增删改/重名/站点
- * 登记/模板校验/书签/icon 上传复用与引用计数清理/移除/分类过滤/删分类转未分类）、
- * 树形分类（子级创建/子树计数/未分类进出/无效范围空集/换父环校验/同级排序/
- * 删除提升子级）、拖拽采集 API（pageUrl 缺省批量下载、单项失败不影响其余）。
- * 结束前会把本次产生的条目、分类与网页仓库数据清空，恢复空库。
+ * Integration check: runs end-to-end scenarios against a running DesginSeek instance.
+ * Usage: start the app (dev or npm start, default BASE=http://localhost:3210), then
+ * `node scripts/integration-check.mjs`. Teardown restores an empty database.
  */
 import http from "node:http";
 import fs from "node:fs";
@@ -21,7 +10,7 @@ import sharp from "sharp";
 import Database from "better-sqlite3";
 
 const BASE = process.env.BASE ?? "http://localhost:3210";
-// 数据目录（与 lib/storage.ts 语义一致）：服务起在 DATA_DIR 时磁盘断言跟着走
+// Data directory (semantics match lib/storage.ts); disk assertions follow the server's DATA_DIR
 const dataDir = process.env.WALK_DATA_DIR ?? path.join(process.cwd(), "data");
 let fails = 0;
 let passes = 0;
@@ -54,7 +43,7 @@ async function api(p, init) {
   try {
     data = await resp.json();
   } catch {
-    // 非 JSON 响应留给调用方处理
+    // Non-JSON responses are left to the caller
   }
   return { status: resp.status, data };
 }
@@ -63,7 +52,7 @@ function fileBlob(buf, type) {
   return new Blob([buf], { type });
 }
 
-// ---------- 本地静态服务：模拟外部网页（task 2.4 验证页） ----------
+// ---------- Local static server: simulates external pages ----------
 const pageImages = new Map();
 async function makePng(r, g, b) {
   return sharp({ create: { width: 640, height: 480, channels: 3, background: { r, g, b } } })
@@ -102,7 +91,7 @@ const pageBase = `http://127.0.0.1:${listenPort}`;
 pageImages.set("cyan.png", await makePng(30, 160, 200));
 pageImages.set("orange.png", await makePng(220, 120, 30));
 
-// ---------- 准备上传样张 ----------
+// ---------- Prepare upload samples ----------
 const red = await makePng(220, 40, 40);
 const blue = await makePng(40, 70, 200);
 const yellowJpg = await sharp({
@@ -119,7 +108,7 @@ const purpleSvg = Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#6e56cf"/></svg>`
 );
 
-// ---------- 等服务就绪 ----------
+// ---------- Wait for the server to come up ----------
 ok(
   await poll(async () => {
     try {
@@ -132,7 +121,7 @@ ok(
   "应用可达"
 );
 
-// ---------- task 2.3：上传（含格式/大小校验） ----------
+// ---------- Upload (with format/size validation) ----------
 {
   const fd = new FormData();
   fd.append("files", fileBlob(red, "image/png"), "red.png");
@@ -168,7 +157,7 @@ ok(
   );
 }
 
-// ---------- task 2.6：去重与强制保存 ----------
+// ---------- Dedup and forced save ----------
 let redDupId = 0;
 {
   const fd = new FormData();
@@ -189,7 +178,7 @@ let redDupId = 0;
   ok(reds.length === 2, "同内容两条目并存（1 跳过 + 1 强制）");
 }
 
-// ---------- task 2.4：URL 抓取（分析 + 下载 + 失败原因） ----------
+// ---------- URL fetch (analyze + download + failure reasons) ----------
 {
   const good = await api("/api/fetch/analyze", {
     method: "POST",
@@ -248,7 +237,7 @@ let fetchSavedTitles = 0;
     "坏 URL 失败且原因可见"
   );
 
-  // 重复下载同一张 → 任务成功但结果为 duplicate（task 2.6 URL 路径）
+  // Re-downloading the same image → job succeeds with result "duplicate"
   const dupSubmit = await api("/api/fetch/download", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -268,11 +257,11 @@ let fetchSavedTitles = 0;
   ok(payload.result === "duplicate", "URL 重复下载被跳过并记录");
 }
 
-// ---------- task 3.2：关键词（标题/描述/标签/来源域名，多词 AND） ----------
+// ---------- Keyword search (title/description/tags/source domain, multi-word AND) ----------
 {
   const all = await api("/api/items?pageSize=60");
   const total = all.data.total;
-  // 基线相对断言：库内可能有用户已有条目，只断言本次入库的 8 条都在
+  // Relative assertion: the DB may hold pre-existing items; only assert the 8 new ones exist
   ok(total >= 8, `当前库至少 8 条（实际 ${total}，含既有数据）`);
 
   const bySource = await api(`/api/items?q=${encodeURIComponent("127.0.0.1")}`);
@@ -281,7 +270,7 @@ let fetchSavedTitles = 0;
   const byTitle = await api("/api/items?q=red");
   ok(byTitle.data.items.every((i) => i.title === "red") && byTitle.data.total === 2, "标题命中");
 
-  // 给 blue 条目写描述，供多词 AND 与后续编辑测试
+  // Give the blue item a description for the multi-word AND and later edit tests
   const blueItem = all.data.items.find((i) => i.title === "blue");
   await api(`/api/items/${blueItem.id}`, {
     method: "PATCH",
@@ -294,11 +283,11 @@ let fetchSavedTitles = 0;
   ok(andMiss.data.total === 0, "多词一票否决");
 }
 
-// ---------- task 3.3/3.6：标签 AND 与组合筛选 ----------
+// ---------- Tag AND and combined filters ----------
 let red1Id = 0;
 {
   const all = await api("/api/items?pageSize=60");
-  // 同内容有两条 red（跳过 + 强制），取 id 较小的原始条目
+  // Two red items share content (skipped + forced); take the original with the smaller id
   const red1 = all.data.items
     .filter((i) => i.title === "red")
     .sort((a, b) => a.id - b.id)[0];
@@ -322,7 +311,7 @@ let red1Id = 0;
   ok(tagRows.data.tags.some((t) => t.name === "主角"), "标签面板可见");
 }
 
-// ---------- task 3.4：主色筛选（目标色直接取样张主色，避免阈值边界抖动） ----------
+// ---------- Dominant color filter (target colors equal sample colors to avoid threshold flakiness) ----------
 {
   const redRes = await api(`/api/items?color=${encodeURIComponent("#dc2828")}`);
   ok(
@@ -336,9 +325,9 @@ let red1Id = 0;
   ok(combo.data.total === 1 && combo.data.items[0].title.includes("测试页面标题"), "来源+颜色交集");
 }
 
-// ---------- color-family-filter：颜色大类筛选 ----------
+// ---------- Color family filter ----------
 {
-  // 补充中性色与棕/深蓝样张（纯色图主色 = 纯色本身）
+  // Add neutral and brown/navy samples (a solid-color image's dominant color is the color itself)
   const navy = await makePng(0, 0, 128);
   const saddle = await makePng(139, 69, 19);
   const black = await makePng(20, 20, 20);
@@ -355,7 +344,7 @@ let red1Id = 0;
   const titles = async (qs) =>
     (await api(`/api/items?${qs}`)).data.items.map((i) => i.title);
 
-  // 大类 = 整片色域：family=blue 同时命中亮蓝与深蓝（深浅变体）
+  // A family spans a whole hue range: family=blue hits both bright and dark blues
   const blues = await titles("family=blue");
   ok(
     blues.includes("blue") && blues.includes("navy") && !blues.includes("red"),
@@ -367,8 +356,8 @@ let red1Id = 0;
     "family=red 命中红样张，不误入蓝/灰"
   );
 
-  // 中性色三档（修复：黑/白/灰此前因色相窗口筛不出来）
-  // 注：副本库含真实既有条目（黑色系 icon 图标天然落 black 档），故断言「含黑样张、排除彩色」而非全量精确
+  // Neutral colors have three separate bands (black / white / gray)
+  // Pre-existing items (black icons fall into the black band) mean asserting "has black samples, no colors" rather than exact totals
   const blackHit = await titles("family=black");
   ok(
     blackHit.includes("black") &&
@@ -388,7 +377,7 @@ let red1Id = 0;
     "family=gray 命中灰样张且黑白不互串"
   );
 
-  // 棕/橙按亮度分档：saddlebrown（l<0.55）归棕不归橙
+  // Brown/orange split by lightness: saddlebrown (l<0.55) counts as brown, not orange
   ok(
     (await titles("family=brown")).includes("saddle"),
     "family=brown 命中棕样张"
@@ -398,38 +387,38 @@ let red1Id = 0;
     "family=orange 不含 saddlebrown"
   );
 
-  // 互斥：family 与 color 同传时 family 优先
+  // family wins when both family and color are provided
   const both = await titles(`family=blue&color=${encodeURIComponent("#dc2828")}`);
   ok(
     both.includes("blue") && !both.includes("red"),
     "family 与 color 同传时 family 优先"
   );
 
-  // 无效 key 忽略：返回与无筛选一致的全量计数
+  // Invalid keys are ignored: total matches the unfiltered count
   const all = await api("/api/items");
   const bad = await api("/api/items?family=nope");
   ok(bad.data.total === all.data.total, "无效 family key 被忽略");
 }
 
-// ---------- filter-dims-v2：结构化筛选维度（date=today/week/month + format + filesize 阈值） ----------
+// ---------- Structured filter dimensions (date=today/week/month + format + filesize bands) ----------
 {
-  // 回拨样张（三个蓝色系变体互不同色，避开 SHA-256 去重；回拨时间见下）
+  // Backdated samples (three distinct blues to avoid SHA-256 dedup; backdates below)
   const backdateSamples = [
-    ["old-sample", 70, 110, 220], // -400 天：所有档位排除
-    ["mid-sample", 90, 140, 200], // -100 天：本月外
-    ["week-sample", 120, 160, 230], // -2 天：本周内（周一之后）
+    ["old-sample", 70, 110, 220], // -400 days: excluded from all bands
+    ["mid-sample", 90, 140, 200], // -100 days: outside this month
+    ["week-sample", 120, 160, 230], // -2 days: within this week (after Monday)
   ];
-  // 高斯噪声 PNG：高熵压缩差， filesize=1m/10m 样张
+  // Gaussian-noise PNGs: high entropy makes compressed sizes differ; the filesize=1m/10m samples
   const noiseLarge = await sharp({
     create: { width: 1600, height: 1600, channels: 3, noise: { type: "gaussian", mean: 128, sigma: 50 } },
   })
     .png()
-    .toBuffer(); // ≈2~3MB：>1m、<10m
+    .toBuffer(); // ~2-3MB: >1m, <10m
   const noiseHuge = await sharp({
     create: { width: 4000, height: 4000, channels: 3, noise: { type: "gaussian", mean: 128, sigma: 50 } },
   })
     .png()
-    .toBuffer(); // ≈14~18MB：>10m、<50m
+    .toBuffer(); // ~14-18MB: >10m, <50m
   const slSmall = await sharp({
     create: { width: 300, height: 200, channels: 3, background: { r: 90, g: 140, b: 200 } },
   })
@@ -459,7 +448,7 @@ let red1Id = 0;
   ok(statuses["noise-huge.png"] === "saved", "筛选样张入库 noise-huge");
   ok(statuses["sl-small.png"] === "saved", "筛选样张入库 sl-small");
 
-  // 回拨 created_at（直改 SQLite；走查库为副本，安全）
+  // Backdate created_at directly in SQLite (the walk-through DB is a copy, so this is safe)
   const db = new Database(path.join(dataDir, "db.sqlite"));
   db.prepare(
     "UPDATE items SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ','now','-400 days') WHERE title = 'old-sample'"
@@ -472,7 +461,7 @@ let red1Id = 0;
   ).run();
   db.close();
 
-  // 翻页全量标题（pageSize 上限 60，库内既有条目 + 样张可能超一页）
+  // Collect titles across pages (pageSize caps at 60; pre-existing items + samples may exceed one page)
   const titlesAll = async (qs) => {
     const out = [];
     for (let p = 1; p <= 12; p++) {
@@ -486,7 +475,7 @@ let red1Id = 0;
   const totalOf = async (qs) => (await api(`/api/items?${qs}`)).data.total;
   const baseTotal = await totalOf("");
 
-  // ---- 导入时间（date）：today / week / month 梯度 ----
+  // ---- Import date: today / week / month bands ----
   ok((await titlesAll("q=old-sample")).length === 1, "回拨样张仍在库（无 date 条件不受影响）");
   const todayHit = await titlesAll("date=today");
   ok(
@@ -515,7 +504,7 @@ let red1Id = 0;
   ok((await totalOf("date=7d")) === baseTotal, "旧档位 date=7d 已移除（忽略）");
   ok((await totalOf("date=bogus")) === baseTotal, "无效 date 忽略");
 
-  // ---- 类型（format）：jpeg/webp/png 维度内并集；无 jpg 别名 ----
+  // ---- Format: union within the dimension; no jpg alias ----
   const jpegHit = await titlesAll("format=jpeg");
   ok(
     jpegHit.includes("yellow") && !jpegHit.includes("sl-small"),
@@ -530,7 +519,7 @@ let red1Id = 0;
   ok(fmtOr.includes("sl-small") && fmtOr.includes("green"), "format 多值并集");
   ok((await totalOf("format=bogus")) === baseTotal, "无效 format 忽略");
 
-  // ---- 文件大小（filesize）：四档互斥区间，档内 (min, max]，档间多选 OR ----
+  // ---- Filesize: four exclusive bands, (min, max] each; multi-select is a union ----
   const bandSmall = await titlesAll("filesize=le1m");
   ok(
     bandSmall.includes("sl-small") &&
@@ -559,7 +548,7 @@ let red1Id = 0;
       !bandHuge.includes("sl-small"),
     "filesize=gt50m 排除全部样张（均 <50MB）"
   );
-  // 多选并集：勾 1m-10m + 10m-50m，两个噪声图都命中
+  // Multi-select union: 1m-10m + 10m-50m hits both noise images
   const bandOr = await titlesAll("filesize=1m-10m,10m-50m");
   ok(
     bandOr.includes("noise-large") &&
@@ -567,16 +556,16 @@ let red1Id = 0;
       !bandOr.includes("sl-small"),
     "filesize 多选并集含两个噪声图、排除纯色小图"
   );
-  // 档位互斥：两个噪声图体积不同，各自只落进自己的档位
+  // Bands are exclusive: each noise image lands only in its own band
   ok(
     !bandMid.includes("noise-huge") && !bandBig.includes("noise-large"),
     "档位互斥：noise-large 与 noise-huge 不同档互不串档"
   );
-  // 旧阈值 key 已移除，无效值忽略
+  // Legacy threshold keys removed; invalid values ignored
   ok((await totalOf("filesize=10m")) === baseTotal, "旧阈值 filesize=10m 已移除（忽略）");
   ok((await totalOf("filesize=bogus")) === baseTotal, "无效 filesize 忽略");
 
-  // ---- 维度间交集 ----
+  // ---- Intersections across dimensions ----
   ok(
     (await totalOf("q=sl-small&date=today&format=png")) === 1,
     "q+date+format 交集命中"
@@ -591,7 +580,7 @@ let red1Id = 0;
     "date 档位区分上周与本周"
   );
 
-  // ---- 与既有维度交集：date + family（三个回拨样张均为蓝系）----
+  // ---- Intersection with an existing dimension: date + family (all three backdated samples are blue) ----
   const dateBlue = await titlesAll("date=week&family=blue");
   ok(
     dateBlue.includes("week-sample") &&
@@ -602,7 +591,7 @@ let red1Id = 0;
     "date=week 与 family=blue 交集命中"
   );
 }
-// ---------- task 3.1（API 侧）：分页（总量相对基线，兼容库内既有条目） ----------
+// ---------- Pagination (totals relative to baseline, tolerant of pre-existing items) ----------
 {
   const baseline = await api("/api/items?pageSize=60");
   const expectedTotal = baseline.data.total;
@@ -621,7 +610,7 @@ let red1Id = 0;
   ok(p1.data.items[0].createdAt >= p1.data.items[5].createdAt, "入库时间倒序");
 }
 
-// ---------- task 4.1/4.2：收藏集增删改与多归属 ----------
+// ---------- Collection CRUD and multi-membership ----------
 let colA = 0;
 let colB = 0;
 let blueId = 0;
@@ -665,7 +654,6 @@ let blueId = 0;
   });
   ok(dupCreate.status === 409, "同名收藏集被拒");
 
-  // 重命名
   const ren = await api(`/api/collections/${colB}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -674,7 +662,7 @@ let blueId = 0;
   ok(ren.status === 200, "收藏集重命名");
 }
 
-// ---------- task 4.3：集内排序持久化 ----------
+// ---------- In-collection ordering persistence ----------
 {
   const before = await api(`/api/collections/${colA}/items`);
   const ordered = before.data.items.map((i) => i.id).reverse();
@@ -689,7 +677,6 @@ let blueId = 0;
     "拖拽排序持久化（读回顺序一致）"
   );
 
-  // 移出
   await api(`/api/collections/${colA}/items?itemId=${blueId}`, { method: "DELETE" });
   const afterRemove = await api(`/api/collections/${colA}/items`);
   ok(afterRemove.data.items.length === 1, "移出收藏集");
@@ -697,11 +684,11 @@ let blueId = 0;
   ok(wall.data.items.some((i) => i.id === blueId), "移出后图墙仍在");
 }
 
-// ---------- upgrade-collections-gallery-browse：树形分类 / 未分类 / 环校验 / 采集 ----------
+// ---------- Collection tree / uncategorized / cycle validation / drag ingest ----------
 let treeChildId = 0;
 let treeGrandId = 0;
 {
-  // 子分类与孙分类创建（POST parentId）
+  // Create child and grandchild collections (POST parentId)
   const child = await api("/api/collections", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -718,7 +705,6 @@ let treeGrandId = 0;
   treeGrandId = grand.data.collection.id;
   ok(grand.status === 201, "创建孙分类");
 
-  // 不存在的父分类被拒
   const badParent = await api("/api/collections", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -726,7 +712,7 @@ let treeGrandId = 0;
   });
   ok(badParent.status === 400, "不存在的父分类被拒");
 
-  // 树列表：total / uncategorized / parentId / sortOrder / itemCount / descendantCount
+  // Tree list shape: total / uncategorized / parentId / sortOrder / itemCount / descendantCount
   const list0 = await api("/api/collections");
   ok(
     typeof list0.data.total === "number" &&
@@ -736,7 +722,7 @@ let treeGrandId = 0;
   const childRow0 = list0.data.collections.find((c) => c.id === treeChildId);
   ok(childRow0 && childRow0.sortOrder > 0, "子分类带 sortOrder");
 
-  // 归属规则：含子分类的母集不直接收图（仅查看聚合），归属到叶子分类
+  // Membership rule: parents with children never take items directly (view-only aggregate); assign to leaves
   const parentReject = await api(`/api/collections/${treeChildId}/items`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -744,7 +730,7 @@ let treeGrandId = 0;
   });
   ok(parentReject.status === 400, "母集（含子分类）拒绝直接归属");
 
-  // 条目归入孙级 → 子树计数沿祖先累加
+  // Assigning to the grandchild accumulates subtree counts up the ancestor chain
   await api(`/api/collections/${treeGrandId}/items`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -758,10 +744,10 @@ let treeGrandId = 0;
   ok(cRow.descendantCount === 1, "中间层子树计数累加");
   ok(aRow.itemCount === 1 && aRow.descendantCount === 2, "顶层 = 直接 + 全部后代");
 
-  // 未分类进出（collection=none）：blue 此刻不属于任何分类（4.3 已移出）
+  // Uncategorized in/out via collection=none: blue belongs to no collection right now
   const none0 = await api("/api/items?collection=none&pageSize=60");
   ok(none0.data.items.some((i) => i.id === blueId), "自由条目出现在未分类");
-  // 归入孙级 → 从未分类消失
+  // After assigning to the grandchild → gone from uncategorized
   await api(`/api/collections/${treeGrandId}/items`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -769,7 +755,7 @@ let treeGrandId = 0;
   });
   const none1 = await api("/api/items?collection=none&pageSize=60");
   ok(!none1.data.items.some((i) => i.id === blueId), "已归类条目不在未分类");
-  // 移出全部分类（blue 原本就只在 grand）→ 回到未分类
+  // Removing from every collection (blue only belonged to the grandchild) → back to uncategorized
   await api(`/api/collections/${treeGrandId}/items?itemId=${blueId}`, {
     method: "DELETE",
   });
@@ -781,7 +767,7 @@ let treeGrandId = 0;
     "分类范围查询命中归属条目"
   );
 
-  // 子树聚合（用户反馈修复）：父分类范围含全部后代条目，同一条目多归属去重
+  // Subtree aggregation: a parent's scope includes all descendant items, deduped across memberships
   const inChild = await api(`/api/items?collection=${treeChildId}`);
   ok(
     inChild.data.total === 1 && inChild.data.items[0].id === red1Id,
@@ -793,11 +779,11 @@ let treeGrandId = 0;
     "顶层分类范围含后代条目（同条目多归属去重）"
   );
 
-  // 无效 collection → 空集
+  // Invalid collection → empty result
   const invalidScope = await api("/api/items?collection=99999");
   ok(invalidScope.data.total === 0 && invalidScope.data.items.length === 0, "无效 collection 返回空集");
 
-  // 换父环校验：顶层移到自己后代下 → 400
+  // Reparent cycle check: moving a collection under its own descendant → 400
   const cyc = await api(`/api/collections/${colA}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -811,7 +797,7 @@ let treeGrandId = 0;
   });
   ok(selfParent.status === 400, "把自己设为父分类被拒");
 
-  // 同级排序：新建兄弟子分类，插到 treeChild 前面（sortOrder 介于顶层与 treeChild 之间）
+  // Sibling ordering: create a sibling placed before treeChild (sortOrder between parent and treeChild)
   const sib = await api("/api/collections", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -831,18 +817,18 @@ let treeGrandId = 0;
   const idxTc = listAfterSort.data.collections.findIndex((c) => c.id === treeChildId);
   ok(idxSib !== -1 && idxTc !== -1 && idxSib < idxTc, "列表按 sort_order 排序");
 
-  // 删除分类：中间分类删除后孙级提升一级（treeChild 仍是 colA 的子级、grand 的父级）
+  // Deleting the middle collection promotes the grandchild one level
   const delChild = await api(`/api/collections/${treeChildId}`, { method: "DELETE" });
   ok(delChild.status === 200, "删除中间分类");
   const list3 = await api("/api/collections");
-  // 真删掉（不是只提升）：被删分类必须从列表消失
+  // Truly deleted (not merely promoted): the removed collection must vanish from the list
   ok(!list3.data.collections.some((c) => c.id === treeChildId), "被删分类从列表消失");
   const g3 = list3.data.collections.find((c) => c.id === treeGrandId);
   ok(g3 && g3.parentId === colA, "删除后子分类提升一级");
   const stillThere = await api(`/api/items/${red1Id}`);
   ok(stillThere.status === 200, "删除分类后条目仍在库");
 
-  // 拖拽采集 API（task 6.1/6.5）：pageUrl 缺省，多 URL 单项失败不影响其余
+  // Drag ingest API: pageUrl omitted; a single failing URL does not affect the rest
   pageImages.set("drag1.png", await makePng(10, 200, 90));
   pageImages.set("drag2.png", await makePng(90, 10, 200));
   const dl = await api("/api/fetch/download", {
@@ -866,14 +852,14 @@ let treeGrandId = 0;
     "无 pageUrl 采集：2 成功 1 失败（单项失败不影响其余）"
   );
   const srcHit = await api("/api/items?q=" + encodeURIComponent("127.0.0.1"));
-  // 无 pageUrl 时无 og 标题 → title 为 null，按 sourceUrl 匹配采集结果
+  // Without pageUrl there is no og title → title is null; match ingested items by sourceUrl
   ok(
     srcHit.data.items.filter((i) =>
       [`${pageBase}/drag1.png`, `${pageBase}/drag2.png`].includes(i.sourceUrl)
     ).length === 2,
     "无 pageUrl 采集入库（来源记录为图片直链）"
   );
-  // 清理拖拽采集条目
+  // Clean up the drag-ingested items
   for (const it of srcHit.data.items.filter((i) =>
     [`${pageBase}/drag1.png`, `${pageBase}/drag2.png`].includes(i.sourceUrl)
   )) {
@@ -881,7 +867,7 @@ let treeGrandId = 0;
   }
 }
 
-// ---------- task 3.5：编辑即时生效 + 删除（库与磁盘） ----------
+// ---------- Edit takes effect immediately + delete (DB and disk) ----------
 {
   const edited = await api(`/api/items/${red1Id}`, {
     method: "PATCH",
@@ -895,7 +881,7 @@ let treeGrandId = 0;
   const detail = await api(`/api/items/${red1Id}`);
   ok(detail.data.item.title === "红色海报 hero", "详情返回新标题");
 
-  // 删除 red1（与强制保存的 red 共享内容哈希）
+  // Delete red1 (shares a content hash with the forced-saved red)
   const red1FileRel = decodeURIComponent(detail.data.item.fileUrl).replace("/api/files/", "");
   const absRedFile = path.join(dataDir, red1FileRel);
   ok(fs.existsSync(absRedFile), "删除前原图在磁盘");
@@ -918,7 +904,7 @@ let treeGrandId = 0;
   );
 }
 
-// 唯一哈希条目删除：磁盘原图与缩略图一并清除（task 3.5）
+// Deleting a unique-hash item removes its original and thumbnail from disk
 {
   const all = await api("/api/items?pageSize=60");
   const yellow = all.data.items.find((i) => i.title === "yellow");
@@ -943,7 +929,7 @@ let treeGrandId = 0;
   ok(!names.includes("临时标"), "最后使用处移除后标签从面板消失");
 }
 
-// ---------- add-web-repo-aggregate-search：网页仓库与聚合搜索数据层 ----------
+// ---------- Web repo and aggregate search data layer ----------
 {
   const fs = await import("node:fs");
   const path = await import("node:path");
@@ -951,7 +937,7 @@ let treeGrandId = 0;
     decodeURIComponent(iconUrl).replace("/api/files/", "");
   const absOf = (rel) => path.join(dataDir, rel);
 
-  // 分类：创建 / 重名 / 重命名（spec：分类管理）
+  // Categories: create / duplicate name / rename
   const catA = await api("/api/web-categories", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -985,7 +971,7 @@ let treeGrandId = 0;
     "分类重命名生效"
   );
 
-  // 站点：登记 / 模板校验 / 书签（spec：站点登记）
+  // Sites: register / search template validation / bookmark
   const siteA = await api("/api/web-sites", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -1024,7 +1010,7 @@ let treeGrandId = 0;
   );
   const bookmarkId = bookmark.data.site.id;
 
-  // icon：上传 / 内容寻址复用 / 引用计数清理（spec：icon 上传与替换）
+  // Icons: upload / content-addressed reuse / ref-count cleanup
   const iconPng = await makePng(210, 80, 160);
   const upIcon = async (siteId, name) => {
     const fd = new FormData();
@@ -1049,7 +1035,7 @@ let treeGrandId = 0;
   await api(`/api/web-sites/${bookmarkId}`, { method: "DELETE" });
   ok(!fs.existsSync(absOf(iconRel)), "最后一处引用删除后 icon 文件清除");
 
-  // 移除 icon 路径（spec：恢复文字占位态）
+  // Removing an icon restores the text placeholder
   const siteC = await api("/api/web-sites", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -1076,13 +1062,13 @@ let treeGrandId = 0;
     "移除 icon 恢复无图标态且文件清除"
   );
 
-  // 分类过滤 / 未分类过滤（API 形状）
+  // Category filter / uncategorized filter (API shape)
   const inCatA = await api(`/api/web-sites?categoryId=${catAId}`);
   ok(inCatA.data.sites.length === 1, "按分类过滤站点列表");
   const inUnc = await api("/api/web-sites?categoryId=uncategorized");
   ok(inUnc.data.sites.length === 0, "未分类过滤（当前为空）");
 
-  // 换分类 + 删除分类站点转「未分类」（spec：删除分类不删站点）
+  // Move between categories; deleting a category turns its sites uncategorized
   const move = await api(`/api/web-sites/${siteCId}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -1101,7 +1087,7 @@ let treeGrandId = 0;
     "删除分类后站点转入「未分类」"
   );
 
-  // 清理本轮站点与分类（icon 文件随最后引用删除）
+  // Clean up this round's sites and categories (icon files go with the last reference)
   await api(`/api/web-sites/${siteCId}`, { method: "DELETE" });
   const delCatA = await api(`/api/web-categories/${catAId}`, {
     method: "DELETE",
@@ -1114,9 +1100,8 @@ let treeGrandId = 0;
   );
 }
 
-// ---------- sync-tags-and-collection-icons：标签颜色/分组/浏览/批量打标 + 分类图标与主题色 ----------
+// ---------- Tag colors/groups/browse/bulk tagging + collection icons and accent colors ----------
 {
-  // 基础条目：3 张样张
   const s1 = await makePng(10, 20, 30);
   const s2 = await makePng(200, 100, 50);
   const s3 = await makePng(5, 120, 80);
@@ -1139,16 +1124,16 @@ let treeGrandId = 0;
     body: JSON.stringify(body),
   });
 
-  // 1) bulk-tags：自动建缺失标签；updated 计数 = 实际变化的条目数
+  // 1) bulk-tags: auto-creates missing tags; updated = items actually changed
   const bt1 = await api(
     "/api/items/bulk-tags",
     json({ itemIds: [sidA, sidB, sidC], add: ["走查红", "走查蓝"] })
   );
   ok(bt1.status === 200 && bt1.data.updated === 3, "bulk-tags 添加：3 项全更新");
-  // 幂等：对已含「走查红」的 A 单独再加 → 无变化
+  // Idempotent: re-adding an existing tag → no change
   const bt2 = await api("/api/items/bulk-tags", json({ itemIds: [sidA], add: ["走查红"] }));
   ok(bt2.status === 200 && bt2.data.updated === 0, "bulk-tags 幂等：已含不重复计数");
-  // 边界：空 itemIds / 超限 / add+remove 撞名 / 全空
+  // Edge cases: empty itemIds / over limit / add+remove name clash / no-op
   const btBad1 = await api("/api/items/bulk-tags", json({ itemIds: [], add: ["x"] }));
   const btBad2 = await api(
     "/api/items/bulk-tags",
@@ -1160,11 +1145,11 @@ let treeGrandId = 0;
     btBad1.status === 400 && btBad2.status === 400 && btBad3.status === 400 && btBad4.status === 400,
     "bulk-tags 非法请求全 400（空/超500/撞名/无操作）"
   );
-  // 不存在的条目 id 跳过不报错
+  // Nonexistent item ids are skipped without error
   const btSkip = await api("/api/items/bulk-tags", json({ itemIds: [999999], add: ["走查红"] }));
   ok(btSkip.status === 200 && btSkip.data.updated === 0, "bulk-tags：不存在条目跳过");
 
-  // 2) tags GET：对象数组带 color/groupId/sortOrder；list 接口 tags 元素带 id/name/color
+  // 2) tags GET: objects carry color/groupId/sortOrder; item lists carry {id,name,color}
   const tg0 = await api("/api/tags");
   const zHong = (tg0.data.tags ?? []).find((t) => t.name === "走查红");
   const zLan = (tg0.data.tags ?? []).find((t) => t.name === "走查蓝");
@@ -1179,7 +1164,7 @@ let treeGrandId = 0;
     "items 列表 tags 元素为 {id,name,color} 对象数组"
   );
 
-  // 3) PATCH 颜色：合法设置与非法 400、null 清除
+  // 3) PATCH color: valid set, invalid 400, null clears
   const c1 = await api("/api/tags", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -1208,7 +1193,7 @@ let treeGrandId = 0;
     "PATCH color=null 清除颜色"
   );
 
-  // 4) 组 CRUD：建/重名/重命名/GET itemCount/不可嵌套（无父概念）
+  // 4) Group CRUD: create/duplicate/rename/GET itemCount/no nesting (flat, no parent concept)
   const g1 = await api("/api/tag-groups", json({ name: "走查组" }));
   ok(g1.status === 201 && g1.data.group?.id, "建标签组 201");
   const gid = g1.data.group.id;
@@ -1224,7 +1209,7 @@ let treeGrandId = 0;
   const gRow = (glist.data.groups ?? []).find((g) => g.id === gid);
   ok(gRow && !("parentId" in gRow) && gRow.itemCount === 0, "组无 parent 字段（一层约束）、itemCount 初始 0");
 
-  // 5) 移组：PATCH groupId；无效 400；null 移出
+  // 5) Move to group: PATCH groupId; invalid 400; null removes from group
   const mv1 = await api("/api/tags", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -1237,7 +1222,7 @@ let treeGrandId = 0;
     body: JSON.stringify({ id: zHong.id, groupId: 999999 }),
   });
   ok(mv2.status === 400, "无效 groupId 400");
-  // A 同时带「走查蓝」，便于测 tag=组 并集与 tags= AND 组合
+  // A also carries the second tag so tag= group union and tags= AND combos can be tested
   const mv3 = await api("/api/tags", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -1245,21 +1230,21 @@ let treeGrandId = 0;
   });
   ok(mv3.status === 200, "第二标签挂组");
 
-  // 6) tag= 浏览：单标签 / 组并集 / 无效 id / 与 tags= AND 组合
+  // 6) tag= browse: single tag / group union / invalid id / AND with tags=
   const t1 = await api(`/api/items?tag=${zHong.id}`);
   ok(t1.data.total === 3, "tag=单标签：3 项（红已批量打全）");
   const t2 = await api(`/api/items?tag=${gid}`);
   ok(t2.data.total === 3, "tag=组并集：红∪蓝 = 3 项");
   const t3 = await api("/api/items?tag=999999");
   ok(t3.status === 200 && t3.data.total === 0, "tag=无效 id 空集");
-  // 组合并集后 tags= AND：范围内还要含「走查红」→ 与并集同集合
+  // tags= AND after group union: results must also contain the tag → same set as the union
   const t4 = await api(`/api/items?tag=${gid}&tags=${encodeURIComponent("走查红")}`);
   ok(t4.data.total === 3, "tag= 与 tags= AND 组合：交集正确");
-  // 收集范围互斥兜底：tag 优先于 collection
+  // Scope exclusivity fallback: tag wins over collection
   const t5 = await api(`/api/items?tag=${gid}&collection=999999`);
   ok(t5.data.total === 3, "tag= 与 collection= 同时给：tag 优先");
 
-  // 7) 解散组：DELETE 回顶层、标签保留
+  // 7) Dissolve group: DELETE releases tags back to top level, tags kept
   const gd = await api(`/api/tag-groups/${gid}`, { method: "DELETE" });
   ok(gd.status === 200 && gd.data.releasedTags === 2, "解散组：释放 2 个标签");
   const afterGd = await api("/api/tags");
@@ -1271,7 +1256,7 @@ let treeGrandId = 0;
   const gd404 = await api(`/api/tag-groups/${gid}`, { method: "DELETE" });
   ok(gd404.status === 404, "重复删除组 404");
 
-  // 8) 重命名撞名合并：保留存活标签的颜色与分组
+  // 8) Rename-collision merge: the surviving tag keeps its color and grouping
   const mA = await api("/api/items/bulk-tags", json({ itemIds: [sidA], add: ["走查重A"] }));
   const tgA = await api("/api/tags");
   const mergeTarget = (tgA.data.tags ?? []).find((t) => t.name === "走查重A");
@@ -1301,7 +1286,7 @@ let treeGrandId = 0;
     "合并后 B 条目标签指向存活标签"
   );
 
-  // 9) 删除标签：关联解除 + 面板消失
+  // 9) Delete tag: item associations removed and gone from the panel
   const dt = await api("/api/tags", {
     method: "DELETE",
     headers: { "Content-Type": "application/json" },
@@ -1325,7 +1310,7 @@ let treeGrandId = 0;
   });
   ok(dt404.status === 404, "重复删除标签 404");
 
-  // region-tags-and-tag-tree-drag：区域标注 CRUD / 校验 / 搜索命中 / 独立于标签体系
+  // Region annotations: CRUD / validation / search hits / separate from the tag system
   {
     const r1 = await api(`/api/items/${sidA}/regions`, {
       method: "POST",
@@ -1343,7 +1328,7 @@ let treeGrandId = 0;
       ),
       "区域 GET 坐标一致"
     );
-    // 越界坐标 clamp 到 0–1（design D1）
+    // Out-of-range coordinates clamp to 0-1
     const r2 = await api(`/api/items/${sidA}/regions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1387,7 +1372,7 @@ let treeGrandId = 0;
       }),
     });
     ok(rp.status === 200, "区域改名 200");
-    // 搜索命中 + 多词 AND
+    // Search hits + multi-word AND
     const s1 = await api(`/api/items?q=${encodeURIComponent("走查区域甲改")}`);
     ok(
       (s1.data.items ?? []).some((i) => i.id === sidA),
@@ -1404,7 +1389,7 @@ let treeGrandId = 0;
       `/api/items?q=${encodeURIComponent("走查区域甲改 稀有词xyz")}`
     );
     ok(s3.data.total === 0, "AND 任一词无命中则不出现");
-    // 独立于标签体系：不进 /api/tags、不进条目标签列表
+    // Separate from tags: excluded from /api/tags and item tag lists
     const tgRegions = await api("/api/tags");
     ok(
       !(tgRegions.data.tags ?? []).some((t) => t.name.includes("走查区域")),
@@ -1417,7 +1402,7 @@ let treeGrandId = 0;
       ),
       "区域名不进条目标签列表"
     );
-    // 删除后消失且不再命中
+    // Deleted regions disappear and no longer match searches
     const rd1 = await api(
       `/api/items/${sidA}/regions?regionId=${r1.data.region.id}`,
       { method: "DELETE" }
@@ -1434,7 +1419,7 @@ let treeGrandId = 0;
     ok(s4.data.total === 0, "删除后不再命中搜索");
   }
 
-  // region-tags-and-tag-tree-drag：标签排序持久 / 换组带排序 / 组排序持久
+  // Tag ordering persists / moving groups carries order / group ordering persists
   {
     await api("/api/items/bulk-tags", {
       method: "POST",
@@ -1455,7 +1440,7 @@ let treeGrandId = 0;
       body: JSON.stringify({ name: "走查排序组" }),
     });
     const gidNew = gNew.data.group?.id;
-    // 换组带排序（一次 PATCH 同时带 groupId + sortOrder）
+    // Move to a group carrying order (one PATCH with both groupId and sortOrder)
     await api("/api/tags", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -1467,7 +1452,7 @@ let treeGrandId = 0;
       b1?.groupId === gidNew && b1?.sortOrder === 5,
       "标签换组带排序回读一致"
     );
-    // 同级排序持久
+    // Sibling order persists
     await api("/api/tags", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -1478,7 +1463,7 @@ let treeGrandId = 0;
       (st2.data.tags ?? []).find((t) => t.id === tagA.id)?.sortOrder === 20,
       "标签排序持久回读"
     );
-    // 组排序持久
+    // Group order persists
     const gNew2 = await api("/api/tag-groups", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1495,7 +1480,7 @@ let treeGrandId = 0;
       (ggBack.data.groups ?? []).find((g) => g.id === gidNew2)?.sortOrder === 99,
       "组排序持久回读"
     );
-    // 清理走查残留
+    // Clean up leftover tags and groups
     for (const id of [tagA.id, tagB.id]) {
       await api("/api/tags", {
         method: "DELETE",
@@ -1507,7 +1492,7 @@ let treeGrandId = 0;
     await api(`/api/tag-groups/${gidNew2}`, { method: "DELETE" });
   }
 
-  // 10) collections icon/color：POST 携带、GET 回读、PATCH 非法 400、null 清除
+  // 10) Collection icon/color: set on POST, read back on GET, invalid PATCH 400, null clears
   const col1 = await api(
     "/api/collections",
     json({ name: "走查标记分类", icon: "palette", color: "#4ade80" })
@@ -1538,7 +1523,7 @@ let treeGrandId = 0;
   ok(colRow2 && colRow2.icon === null && colRow2.color === null, "icon/color null 清除回默认");
   await api(`/api/collections/${colId}`, { method: "DELETE" });
 
-  // 11) 走查残留清理：样张条目与「走查蓝」（孤儿清理会带走无引用标签）
+  // 11) Cleanup: sample items and walk-through tags (orphan cleanup removes unreferenced tags)
   for (const id of [sidA, sidB, sidC]) {
     await api(`/api/items/${id}`, { method: "DELETE" });
   }
@@ -1549,7 +1534,7 @@ let treeGrandId = 0;
   );
 }
 
-// ---------- 清场：删除全部条目与收藏集，恢复空库 ----------
+// ---------- Teardown: delete all items and collections, restore an empty DB ----------
 {
   for (;;) {
     const pageData = await api("/api/items?pageSize=60");
@@ -1563,7 +1548,7 @@ let treeGrandId = 0;
   }
   const colLeft = await api("/api/collections");
   ok((colLeft.data.collections ?? []).length === 0, "清场后分类清空");
-  // 网页仓库：先删站点（icon 随引用清理）再删分类
+  // Web repo: delete sites first (icons cleaned with references), then categories
   const wSites = await api("/api/web-sites");
   for (const s of wSites.data.sites ?? []) {
     await api(`/api/web-sites/${s.id}`, { method: "DELETE" });

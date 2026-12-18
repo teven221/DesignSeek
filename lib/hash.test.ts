@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { sha256Hex } from "./hash";
 import { originalPath, thumbFile } from "./storage";
 
-// task 2.2：哈希确定性 + D7 存储布局
+// Hash determinism + storage layout
 
 describe("sha256Hex", () => {
   it("同内容哈希一致，异内容哈希不同", () => {

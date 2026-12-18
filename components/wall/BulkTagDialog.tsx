@@ -6,10 +6,10 @@ import { TagAutoComplete } from "@/components/item/TagAutoComplete";
 import { cn } from "@/lib/utils";
 import type { TagRow } from "@/lib/types";
 
-// 批量打标弹窗（sync-tags-and-collection-icons task 3.4 + 用户反馈改造）：
-// 「添加 / 移除」两栏都是 输入框（带补全与重名提醒）+ 已创建标签点选列表。
-// 点选列表让用户直接归纳到已有标签，不必手动输入；输入框仍可新建不存在的标签。
-// 服务端 bulk-tags 自动建缺失标签、幂等（已含不受影响）、返回 updated 计数
+// Bulk tagging dialog:
+// Both add/remove sections pair an input (with autocomplete) with a clickable list of existing tags.
+// The list lets users reuse existing tags directly; the input can still create new ones.
+// The bulk-tags endpoint auto-creates missing tags, is idempotent, and returns an updated count
 
 export function BulkTagDialog({
   open,
@@ -46,7 +46,7 @@ export function BulkTagDialog({
   const addNames = parse(addText);
   const removeNames = parse(removeText);
 
-  /** 点选列表与输入框联动：toggle 一个已有标签，重写输入框内容 */
+  /** Sync pick list with input: toggling an existing tag rewrites the input content */
   function toggleName(text: string, set: (v: string) => void, name: string) {
     const names = parse(text);
     const next = names.includes(name)

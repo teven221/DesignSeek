@@ -13,31 +13,31 @@ const created_at = text("created_at")
   .notNull()
   .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`);
 
-// 素材条目（design D2）：图片本体在磁盘，库里只存路径与元数据
+// Media items: image files live on disk; the DB stores paths and metadata only
 export const items = sqliteTable(
   "items",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     title: text("title").notNull().default(""),
     description: text("description").notNull().default(""),
-    // 来源：域名（URL 抓取）或「本地上传」
+    // Source: domain (URL fetch) or the local-upload marker
     source: text("source").notNull().default("本地上传"),
-    // 原页面链接，仅 URL 抓取条目有
+    // Original page URL, only for URL-fetched items
     source_url: text("source_url"),
-    // 相对 DATA_DIR 的存储路径
+    // Storage path relative to DATA_DIR
     file_path: text("file_path").notNull(),
     thumb_path: text("thumb_path").notNull(),
-    // SHA-256 内容哈希，可重复（允许强制保存重复项），靠索引查重
+    // SHA-256 content hash; duplicates allowed (forced saves), dedup lookup via index
     content_hash: text("content_hash").notNull(),
     mime: text("mime").notNull(),
     file_size: integer("file_size").notNull().default(0),
     width: integer("width"),
     height: integer("height"),
-    // 主色 oklch 三分量；提取失败为 NULL（spec：主色留空不中断入库）
+    // OKLCH components of the dominant color; NULL when extraction fails (does not block ingestion)
     oklch_l: real("oklch_l"),
     oklch_c: real("oklch_c"),
     oklch_h: real("oklch_h"),
-    // 二期语义检索占位（design D2：启用时零迁移成本；TEXT 亲和在 SQLite 下同样可存 BLOB）
+    // Placeholder for future semantic search (TEXT affinity can also hold BLOBs)
     embedding: text("embedding"),
     created_at,
   },
@@ -47,13 +47,13 @@ export const items = sqliteTable(
   ]
 );
 
-// 标签组（sync-tags-and-collection-icons D1）：一层分组，组不可嵌套；删除组时组内标签经 FK SET NULL 回顶层
+// Tag groups: one level, no nesting; deleting a group resets member tags to top level via FK SET NULL
 export const tag_groups = sqliteTable(
   "tag_groups",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     name: text("name").notNull(),
-    // 组在标签区的同级排序权重（间断数值法，与 collections.sort_order 一致）
+    // Sibling sort weight among groups (sparse numbering, like collections.sort_order)
     sortOrder: real("sort_order").notNull().default(0),
     created_at,
   },
@@ -63,13 +63,13 @@ export const tag_groups = sqliteTable(
 export const tags = sqliteTable("tags", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull().unique(),
-  // 归属的标签组；NULL = 顶层散标签。删除组时置 NULL（解散语义）
+  // Owning group; NULL = loose top-level tag (set NULL when the group is deleted)
   groupId: integer("group_id").references(() => tag_groups.id, {
     onDelete: "set null",
   }),
-  // 标记色（预定义色板 hex，lib/tag-colors.ts）；NULL = 未设置
+  // Marker color (palette hex from lib/tag-colors.ts); NULL = unset
   color: text("color"),
-  // 标签区顶层散列的同级排序权重（间断数值法）；组内顺序按组内权重排序
+  // Sort weight among loose top-level tags (sparse numbering); also orders tags within groups
   sortOrder: real("sort_order").notNull().default(0),
   created_at,
 });
@@ -90,19 +90,19 @@ export const item_tags = sqliteTable(
   ]
 );
 
-// 收藏集（upgrade-collections-gallery-browse 后即「分类」）：树形，parentId 为 NULL 即顶层
+// Collections: a tree; parentId NULL = top level
 export const collections = sqliteTable("collections", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull().unique(),
-  // 父分类；NULL = 顶层。删除父分类时应用层先把子分类提升一级，此 FK 的 set null 仅兜底
+  // Parent collection; NULL = top level. The app promotes children before delete; FK set null is a fallback
   parentId: integer("parent_id").references((): AnySQLiteColumn => collections.id, {
     onDelete: "set null",
   }),
-  // 树内同级排序权重（间断数值法，与 collection_items.sort_order 一致）
+  // Sibling sort weight within the tree (sparse numbering)
   sortOrder: real("sort_order").notNull().default(0),
-  // 分类标记图标（lib/collection-icons.ts 的 key）；NULL = 默认文件夹图标
+  // Marker icon (key from lib/collection-icons.ts); NULL = default folder
   icon: text("icon"),
-  // 分类主题色（预定义色板 hex，lib/tag-colors.ts）；NULL = 未设置
+  // Theme color (palette hex from lib/tag-colors.ts); NULL = unset
   color: text("color"),
   created_at,
 });
@@ -116,7 +116,7 @@ export const collection_items = sqliteTable(
     item_id: integer("item_id")
       .notNull()
       .references(() => items.id, { onDelete: "cascade" }),
-    // 集内排序权重（spec：收藏集内拖拽排序持久化）
+    // Sort weight within a collection (drag-to-reorder persistence)
     sort_order: real("sort_order").notNull().default(0),
     added_at: created_at,
   },
@@ -126,7 +126,7 @@ export const collection_items = sqliteTable(
   ]
 );
 
-// 入库任务状态（spec：进行中/成功/失败，单项失败不影响批量）
+// Ingest job status; a failed item does not affect the rest of the batch
 export const ingest_jobs = sqliteTable("ingest_jobs", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   // upload | fetch_analyze | fetch_download
@@ -144,14 +144,14 @@ export const ingest_jobs = sqliteTable("ingest_jobs", {
     .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
 });
 
-// 网页仓库分类（add-web-repo-aggregate-search D1）
+// Web-repo categories
 export const web_categories = sqliteTable("web_categories", {  id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull().unique(),
   created_at,
 });
 
-// 网页仓库站点（add-web-repo-aggregate-search D1）
-// category_id 为 NULL 即「未分类」：删除分类时 SET NULL，站点保留（spec）
+// Web-repo sites
+// category_id NULL = uncategorized; deleting a category keeps sites via SET NULL
 export const web_sites = sqliteTable(
   "web_sites",
   {
@@ -161,9 +161,9 @@ export const web_sites = sqliteTable(
     }),
     name: text("name").notNull(),
     url: text("url").notNull(),
-    // 搜索 URL 模板，含 {query} 占位符；空值 = 书签站点（不可参与聚合搜索）
+    // Search URL template with a {query} placeholder; empty = bookmark site (no aggregate search)
     search_template: text("search_template"),
-    // 站点 icon：相对 DATA_DIR 的路径 + 内容哈希（引用计数清理依据，D3）
+    // Site icon: path relative to DATA_DIR + content hash (ref-count cleanup key)
     icon_path: text("icon_path"),
     icon_hash: text("icon_hash"),
     created_at,
@@ -171,8 +171,8 @@ export const web_sites = sqliteTable(
   (t) => [index("web_sites_category_idx").on(t.category_id)]
 );
 
-// 图片区域标注（region-tags-and-tag-tree-drag D2）：详情页框选矩形 + 命名，
-// 独立于标签体系（不进 tags/标签面板/筛选），仅参与全局关键词搜索命中
+// Image region annotations: named rectangles drawn on the detail page,
+// separate from tags; matched only by global keyword search
 export const item_regions = sqliteTable(
   "item_regions",
   {
@@ -181,7 +181,7 @@ export const item_regions = sqliteTable(
       .notNull()
       .references(() => items.id, { onDelete: "cascade" }),
     label: text("label").notNull(),
-    // 相对原图的归一化坐标（0–1，浮点），显示时按原图渲染尺寸等比折算
+    // Normalized coords (0–1) relative to the original image; scaled to render size on display
     x: real("x").notNull(),
     y: real("y").notNull(),
     w: real("w").notNull(),

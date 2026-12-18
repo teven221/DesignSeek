@@ -5,9 +5,9 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { TagRow } from "@/lib/types";
 
-// 打标输入自动补全（sync-tags-and-collection-icons task 3.3，design D7）：
-// 数据源 = 侧栏已有的全量标签列表（无新请求）；匹配「名称包含当前光标所在段」的前 8 个；
-// ↑↓ 移动、Enter 选中、Esc 关闭；选中替换当前逗号段，光标落段末
+// Tag input autocomplete:
+// Data source is the sidebar's full tag list (no extra requests); matches up to 8 tags whose name contains the current comma segment;
+// ArrowUp/Down to move, Enter to pick, Esc to close; picking replaces the current segment and places the caret at its end
 
 interface TagAutoCompleteProps {
   value: string;
@@ -18,7 +18,7 @@ interface TagAutoCompleteProps {
   disabled?: boolean;
 }
 
-/** 找到光标所在逗号段的 [start, end) 区间 */
+/** Find the [start, end) range of the comma segment under the caret */
 function currentSegment(value: string, caret: number): [number, number] {
   const start = value.lastIndexOf(",", Math.max(0, caret - 1)) + 1;
   let end = value.indexOf(",", caret);
@@ -46,7 +46,7 @@ export function TagAutoComplete({
     return allTags.filter((t) => t.name.toLowerCase().includes(q)).slice(0, 8);
   }, [allTags, query]);
 
-  // 重名关联提醒（用户反馈）：光标段精确命中已有标签时提示，避免用户以为在新建
+  // Duplicate-name hint: when the segment exactly matches an existing tag, so users don't think they are creating a new one
   const exactHit = React.useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return null;
@@ -72,7 +72,7 @@ export function TagAutoComplete({
     const inserted = next.slice(0, segment[0] + name.length) + pad + next.slice(segment[0] + name.length);
     onChange(inserted);
     setOpen(false);
-    // 光标落到替换段末尾（含补上的逗号）
+    // Place the caret at the end of the replaced segment (including the padded comma)
     requestAnimationFrame(() => {
       const pos = segment[0] + name.length + pad.length;
       inputRef.current?.focus();
@@ -99,7 +99,7 @@ export function TagAutoComplete({
         }}
         onFocus={refreshSegment}
         onBlur={() => {
-          // 延迟关闭，让下拉项的 mousedown 先触发
+          // Delay closing so the dropdown item's mousedown fires first
           window.setTimeout(() => setOpen(false), 120);
         }}
         onKeyDown={(e) => {
@@ -115,12 +115,12 @@ export function TagAutoComplete({
             apply(matches[active].name);
           } else if (e.key === "Escape") {
             setOpen(false);
-            // 拦住原生冒泡：下拉开着时 Esc 只关下拉，不触发 Dialog 的 window 级 Esc（误关整个弹窗）
+            // Stop propagation: with the dropdown open, Esc only closes it and must not reach the Dialog's window-level Esc handler
             e.stopPropagation();
           }
         }}
       />
-      {/* 重名提醒：输入的段精确等于已有标签名时显示（下拉关闭后仍可见） */}
+      {/* Duplicate hint: shown when the segment exactly equals an existing tag name (still visible after the dropdown closes) */}
       {exactHit && !open && (
         <p className="mt-1 text-xs text-accent">
           「{exactHit.name}」已存在，将关联到该标签（不会新建）

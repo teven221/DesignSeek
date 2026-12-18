@@ -7,9 +7,9 @@ import type { ItemSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DRAG_ITEM_TYPE } from "./CollectionTree";
 
-// 图墙卡片：瀑布流单元 + 悬停元数据（含入库时间，task 3.7）+ 多选框（批量收藏/删除用）
-// 拖拽源（task 4.1）：dragstart 写入 DRAG_ITEM_TYPE；多选状态下拖一张 = 拖全部选中
-// 点击卡片本体 = 在图墙右侧打开详情面板（不跳路由，onOpen 由壳层提供）
+// Wall card: masonry unit + hover metadata (with created time) + multi-select checkbox (for bulk collect/delete)
+// Drag source: dragstart writes DRAG_ITEM_TYPE; when multi-selected, dragging one drags all selected
+// Clicking the card opens the detail panel on the wall's right side (no route change, onOpen provided by the shell)
 export function ItemCard({
   item,
   selected,
@@ -24,17 +24,17 @@ export function ItemCard({
   item: ItemSummary;
   selected?: boolean;
   onToggleSelect?: () => void;
-  /** 点击卡片本体：打开右侧详情面板 */
+  /** Click the card body: open the right-side detail panel */
   onOpen?: (id: number) => void;
-  /** 卡片右上角附加操作（如移出分类） */
+  /** Extra action at the card's top-right (e.g. remove from collection) */
   action?: React.ReactNode;
-  /** 本次拖拽携带的条目 id（多选时为全部选中项，否则为单张） */
+  /** Item ids carried by this drag (all selected when multi-selected, otherwise single) */
   dragIds?: number[];
-  /** dragstart 时回传给壳，drop 到侧栏分类时读取 */
+  /** Reported to the shell on dragstart, read when dropped onto a sidebar collection */
   onDragIds?: (ids: number[]) => void;
-  /** 分类范围内且无筛选时允许拖拽排序（task 3.5） */
+  /** Reordering allowed only within a collection and without active filters */
   reorderable?: boolean;
-  /** 拖放目标：把被拖条目插到本卡片之前 */
+  /** Drop target: insert dragged items before this card */
   onReorderDrop?: (draggedIds: number[]) => void;
 }) {
   const [dropBefore, setDropBefore] = React.useState(false);
@@ -70,7 +70,7 @@ export function ItemCard({
           if (Array.isArray(dragged) && dragged.length > 0)
             onReorderDrop?.(dragged);
         } catch {
-          // 内部数据解析失败则忽略
+          // Ignore malformed internal drag data
         }
       }}
     >
@@ -82,7 +82,7 @@ export function ItemCard({
         onClick={() => onOpen?.(item.id)}
         className="block w-full cursor-pointer overflow-hidden rounded-md bg-surface-3 text-left shadow-sm transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md"
       >
-        {/* 用入库宽高预留位，避免懒加载时瀑布流塌陷；hover 微缩放（站酷卡片动效） */}
+        {/* Reserve space with ingest width/height to avoid masonry collapse during lazy load; subtle hover zoom */}
         <img
           src={item.thumbUrl}
           alt={item.title || `素材 #${item.id}`}
@@ -101,13 +101,13 @@ export function ItemCard({
             {item.source}
             {item.width && item.height ? ` · ${item.width}×${item.height}` : ""}
           </p>
-          {/* 入库时间（task 3.7，spec 范围浏览/卡片时间展示）：精确到分 */}
+          {/* Created time, precise to the minute */}
           <p className="truncate text-[10px] tabular-nums text-muted-foreground">
             {item.createdAt.slice(0, 16).replace("T", " ")}
           </p>
           {item.tags.length > 0 && (
             <p className="mt-0.5 truncate text-[10px] text-accent">
-              {/* 标签带色点（sync-tags-and-collection-icons task 3.6）：色点用标签自身颜色 */}
+              {/* Tags with color dots using each tag's own color */}
               {item.tags.slice(0, 4).map((t, i) => (
                 <span key={t.id}>
                   {i > 0 && " / "}

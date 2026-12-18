@@ -1,5 +1,5 @@
-// 分类树共享工具（upgrade-collections-gallery-browse task 2.5）
-// 前端祖先校验与后端环校验、子树计数共用同一份纯函数实现
+// Collection tree shared utilities
+// One pure-function implementation shared by frontend ancestor checks and backend cycle checks / subtree counts
 
 export interface FlatCollection {
   id: number;
@@ -7,7 +7,7 @@ export interface FlatCollection {
   itemCount?: number;
 }
 
-/** 沿 parentId 上行判断 candidate 是否为 ancestor 的后代（严格：candidate !== ancestor 不自判） */
+/** Walk up parentId to check whether candidate is a descendant of ancestor (strict: candidate !== ancestor) */
 export function isDescendantOf(
   flat: Array<{ id: number; parentId: number | null }>,
   ancestorId: number,
@@ -22,7 +22,7 @@ export function isDescendantOf(
   return false;
 }
 
-/** 子树计数：直接计数（itemCount）自叶向根累加，返回带 descendantCount 的新数组（不改入参） */
+/** Subtree counts: accumulate itemCount from leaves to roots, returns a new array with descendantCount (input untouched) */
 export function computeDescendantCounts<T extends FlatCollection>(
   rows: T[]
 ): Array<T & { descendantCount: number }> {
@@ -37,7 +37,7 @@ export function computeDescendantCounts<T extends FlatCollection>(
     return d;
   };
   for (const r of out) depthOf(r.id);
-  // 自叶向根累加：更深的行先处理
+  // Accumulate from leaves to roots: deeper rows first
   for (const r of [...out].sort((a, b) => depth.get(b.id)! - depth.get(a.id)!)) {
     if (r.parentId != null) {
       const p = byId.get(r.parentId);

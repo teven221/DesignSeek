@@ -4,7 +4,7 @@ import * as React from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// 轻量对话框：不引 radix，覆盖本应用全部弹层场景
+// Lightweight dialog without radix, covering all modal use cases in this app
 function Dialog({
   open,
   onClose,

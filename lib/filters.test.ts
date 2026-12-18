@@ -16,7 +16,7 @@ import {
   fileSizeSql,
 } from "./filters";
 
-// 筛选维度（filter-dims-v2 task 1.2）：档位解析、cutoff 计算、SQL 生成、无效值忽略
+// Filter dims: band parsing, cutoff computation, SQL generation, invalid values ignored
 
 const dialect = new SQLiteSyncDialect();
 const toStr = (s: SQL) => dialect.sqlToQuery(s).sql;
@@ -26,7 +26,7 @@ describe("档位解析", () => {
     expect(parseDatePreset("today")).toBe("today");
     expect(parseDatePreset("week")).toBe("week");
     expect(parseDatePreset("month")).toBe("month");
-    expect(parseDatePreset("7d")).toBeNull(); // 旧档位已移除
+    expect(parseDatePreset("7d")).toBeNull(); // legacy band removed
     expect(parseDatePreset("bogus")).toBeNull();
     expect(parseDatePreset(undefined)).toBeNull();
   });
@@ -40,14 +40,14 @@ describe("档位解析", () => {
 
   it("parseFormats 覆盖全部格式 key", () => {
     expect(parseFormats("png,jpeg,webp,gif,avif,svg")).toHaveLength(6);
-    expect(parseFormats("jpg")).toEqual([]); // 统一用 jpeg，无 jpg key
+    expect(parseFormats("jpg")).toEqual([]); // jpeg only, no jpg key
   });
 
   it("parseFileSizeKeys 多值解析，无效项丢弃", () => {
     expect(parseFileSizeKeys("1m-10m")).toEqual(["1m-10m"]);
     expect(parseFileSizeKeys("le1m,gt50m")).toEqual(["le1m", "gt50m"]);
     expect(parseFileSizeKeys("1m-10m,bogus")).toEqual(["1m-10m"]);
-    expect(parseFileSizeKeys("10m")).toEqual([]); // 旧阈值 key 已移除
+    expect(parseFileSizeKeys("10m")).toEqual([]); // legacy band key removed
     expect(parseFileSizeKeys(undefined)).toEqual([]);
   });
 
@@ -55,7 +55,7 @@ describe("档位解析", () => {
     expect(Object.keys(DATE_PRESETS)).toEqual(["today", "week", "month"]);
     expect(Object.keys(FORMAT_MIMES)).toHaveLength(6);
     expect(FILE_SIZE_KEYS).toEqual(["le1m", "1m-10m", "10m-50m", "gt50m"]);
-    // 边界互斥：每档 (min, max]，相邻档位 max/min 首尾相接，无重叠无空隙
+    // Bands are mutually exclusive: each is (min, max], adjacent bands share boundaries
     const bounds = FILE_SIZE_KEYS.map((k) => ({
       min: FILE_SIZE_BANDS[k].min ?? 0,
       max: FILE_SIZE_BANDS[k].max,
@@ -65,7 +65,7 @@ describe("档位解析", () => {
     expect(bounds[2].min).toBe(bounds[1].max);
     expect(bounds[3].min).toBe(bounds[2].max);
     expect(bounds[3].max).toBe(Number.MAX_SAFE_INTEGER);
-    // 边界归属：恰好 1MB 归 le1m，恰好 10MB 归 1m-10m，恰好 50MB 归 10m-50m
+    // Exact boundaries: 1MB -> le1m, 10MB -> 1m-10m, 50MB -> 10m-50m
     const bandOf = (n: number) => FILE_SIZE_KEYS.find((k) => {
       const b = FILE_SIZE_BANDS[k];
       return n > (b.min ?? 0) && n <= b.max;
@@ -81,7 +81,7 @@ describe("导入时间 cutoff 计算", () => {
   it("今日：本地零点", () => {
     const d = new Date(dateCutoffIso("today"));
     expect([d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()]).toEqual([0, 0, 0, 0]);
-    // 是今天
+    // falls on today
     const now = new Date();
     expect(d.getDate()).toBeLessThanOrEqual(now.getDate());
     expect(d.toISOString()).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
@@ -117,7 +117,7 @@ describe("SQL 片段生成", () => {
     const rendered = dialect.sqlToQuery(dateSql("week"));
     expect(rendered.sql).toContain("created_at >=");
     expect(rendered.params).toHaveLength(1);
-    // 本地零点换算的 UTC 时刻不一定是 UTC 0 点（时区偏移），只验同格式可比
+    // Local midnight maps to a non-midnight UTC instant (timezone offset); only the format is checked
     expect(String(rendered.params[0])).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     expect(String(rendered.params[0])).not.toContain("localtime");
   });
@@ -140,7 +140,7 @@ describe("SQL 片段生成", () => {
   it("fileSizeSql 多选档间 OR、档内 AND", () => {
     const rendered = dialect.sqlToQuery(fileSizeSql(["le1m", "gt50m"]));
     expect(rendered.sql).toContain("OR");
-    // gt50m 无下界参数，只有 le1m 的 1048576 一个下界相关参数
+    // gt50m has no lower bound; only le1m contributes a lower-bound param
     expect(rendered.params).toContain(1048576);
     expect(rendered.params).toContain(Number.MAX_SAFE_INTEGER);
   });

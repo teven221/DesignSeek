@@ -3,8 +3,8 @@
 import { useParams, useRouter } from "next/navigation";
 import { ItemDetailPanel } from "@/components/item/ItemDetailPanel";
 
-// 条目详情路由（task 3.5）：直接访问 /items/<id> 时以整页高度渲染详情面板；
-// 图墙内的查看在 WallShell 中内嵌打开（不跳路由），此页为直达/刷新兜底
+// Item detail route: renders the detail panel full-height for direct visits to /items/<id>;
+// in-wall viewing opens inline within WallShell (no route change), this page is the direct-visit/refresh fallback
 export function ItemDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();

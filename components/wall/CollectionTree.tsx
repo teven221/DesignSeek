@@ -18,11 +18,11 @@ import { getCollectionIcon } from "@/lib/collection-icons";
 import { Palette } from "lucide-react";
 import { CollectionAppearanceDialog } from "./CollectionAppearanceDialog";
 
-// 分类树（upgrade-collections-gallery-browse task 3.2/3.3/4.2/4.3 + 用户反馈重做）：
-// 「全部 / 未分类」常驻节点 + 可展开树；卡片拖入归类（application/x-desginseek-items）；
-// 分类节点拖拽：上/下边缘 = 插入线排序（子分类拖到顶层条目边缘 = 移出母集），
-// 中间 = 嵌入为子分类；原来的「拖到此处移到顶层」投放区已删除（命中区太小易失灵）。
-// 展开状态存 localStorage
+// Collection tree: persistent "All / Uncategorized" nodes plus an expandable tree.
+// Drag cards onto a node to categorize (application/x-desginseek-items);
+// drag a collection node to its top/bottom edges for insert-line reordering
+// (dropping a child on a top-level entry edge moves it out of its parent),
+// or to the center to nest it as a child. Expansion state persists in localStorage.
 
 const EXPAND_KEY = "desginseek-collection-tree-expanded";
 
@@ -39,7 +39,7 @@ interface TreeNodeProps {
   onCreateChild: (parentId: number) => void;
   onRename: (c: CollectionRow) => void;
   onDelete: (c: CollectionRow) => void;
-  /** newParent = null 回顶层；sortOrder 提供时为同级插入位（task 4.3） */
+  /** newParent = null moves back to top level; sortOrder, when given, is the sibling insertion slot */
   onMoveCollection: (
     id: number,
     newParent: number | null,
@@ -49,7 +49,7 @@ interface TreeNodeProps {
   dropCollectionRef: React.MutableRefObject<number | null>;
   onAssignItems: (collectionId: number) => void;
   onChanged: () => void;
-  /** 打开「换外观」弹层（sync-tags-and-collection-icons task 4.2） */
+  /** Opens the appearance dialog for this collection */
   onAppearance: (c: CollectionRow) => void;
   depth: number;
 }
@@ -78,8 +78,8 @@ function TreeNode(props: TreeNodeProps) {
   const hasChildren = (children.get(node.id) ?? []).length > 0;
   const isOpen = expanded.has(node.id);
 
-  // drop 高亮：按拖源与落点区分（用户反馈重做）——
-  // 卡片拖入 = 整行框高亮；分类拖到上/下边缘 = 插入线（排序）；拖到中间 = 嵌入为子分类
+  // Drop feedback by source and position: cards highlight the whole row;
+  // collection drags show edge insert lines (reorder) or nest when centered
   const [dropKind, setDropKind] = React.useState<
     "item" | "in" | "before" | "after" | null
   >(null);
@@ -96,8 +96,9 @@ function TreeNode(props: TreeNodeProps) {
   }
 
   /**
-   * 边缘插入的排序权重：取插入点两侧兄弟的均值（sort_order 是浮点，可无限细分）；
-   * 没有前/后兄弟时退回 ±5（间断数值法）。排除被拖者自身，跨父移动时参考位不失真
+   * Sort weight for edge insertion: midpoint of the neighboring siblings'
+   * sort_order (float, infinitely subdividable), falling back to ±5 when no
+   * neighbor exists. Excludes the dragged node so cross-parent moves stay accurate.
    */
   function insertSortOrder(pos: "before" | "after"): number {
     const siblings = (children.get(node.parentId) ?? []).filter(
@@ -128,7 +129,7 @@ function TreeNode(props: TreeNodeProps) {
         style={{ paddingLeft: depth * 12 }}
         onDragOver={(e) => {
           const kind = dragOverKind(e);
-          // 归属规则：卡片只能拖入叶子分类（无子分类）；母集仅作查看聚合入口，拖入不响应
+          // Cards may only drop onto leaf collections; parents are view-only aggregates
           if (kind === "item" && hasChildren) return;
           if (kind) {
             e.preventDefault();
@@ -144,16 +145,16 @@ function TreeNode(props: TreeNodeProps) {
           e.stopPropagation();
           setDropKind(null);
           if (kind === "item") {
-            // 卡片拖入 = 批量加入（task 4.2）；母集（含子分类）不直接收图，与详情勾选同一规则
+            // Card drop = batch assign; parent collections accept no items directly
             if (hasChildren) return;
             if (dropItemsRef.current.length > 0) onAssignItems(node.id);
           } else if (kind === "in") {
-            // 分类拖到中间 = 嵌入为它的子分类（task 4.3）
+            // Collection dropped on center = nested as a child
             const dragId = dropCollectionRef.current;
             if (dragId == null || dragId === node.id) return;
             onMoveCollection(dragId, node.id);
           } else {
-            // 分类拖到上/下边缘 = 插入线排序（含子分类拖到顶层条目边缘 = 移出母集）
+            // Collection dropped on edges = reorder; top-level edges move it out of its parent
             const dragId = dropCollectionRef.current;
             if (dragId == null || dragId === node.id) return;
             onMoveCollection(dragId, node.parentId, insertSortOrder(kind));
@@ -191,7 +192,7 @@ function TreeNode(props: TreeNodeProps) {
           onDragStart={(e) => {
             e.dataTransfer.setData(DRAG_COLLECTION_TYPE, String(node.id));
             e.dataTransfer.effectAllowed = "move";
-            // drop 端读取被拖分类 id（dropCollectionRef 与 dataTransfer 双通道）
+            // Drop handlers read the dragged collection id (ref mirrors dataTransfer)
             dropCollectionRef.current = node.id;
           }}
           className={`flex min-w-0 flex-1 items-center gap-1.5 py-1.5 text-left text-sm ${
@@ -201,8 +202,7 @@ function TreeNode(props: TreeNodeProps) {
           }`}
         >
           {(() => {
-            // 三级标记（sync-tags-and-collection-icons task 4.3）：
-            // 默认文件夹 → 自选图标 → 自选图标 + 主题色
+            // Icon tiers: default folder → custom icon → custom icon + theme color
             const Icon = getCollectionIcon(node.icon) ?? (isOpen && hasChildren ? FolderOpen : Folder);
             return node.color ? (
               <Icon className="h-4 w-4 shrink-0" style={{ color: node.color }} />
@@ -285,9 +285,9 @@ export function CollectionTree({
   showHeader = true,
 }: {
   collections: CollectionRow[];
-  /** 全部条目数（API 提供，前端不推算） */
+  /** Total item count, provided by the API */
   totalCount: number;
-  /** 未分类条目数（API 提供） */
+  /** Uncategorized item count, provided by the API */
   uncategorizedCount: number;
   scope: string;
   onScopeChange: (v: string) => void;
@@ -295,13 +295,13 @@ export function CollectionTree({
   dropItemsRef: React.MutableRefObject<number[]>;
   dropCollectionRef: React.MutableRefObject<number | null>;
   onAssignItems: (collectionId: number) => void;
-  /** newParent = null 回顶层；sortOrder 提供时为同级插入位（task 4.3） */
+  /** newParent = null moves back to top level; sortOrder, when given, is the sibling insertion slot */
   onMoveCollection: (
     id: number,
     newParent: number | null,
     sortOrder?: number
   ) => void;
-  /** 站酷式分组布局时传 false：标题由 Sidebar 分组行承担（zcool-light-redesign） */
+  /** Pass false in grouped sidebar layouts where the sidebar renders the heading */
   showHeader?: boolean;
 }) {
   const [expanded, setExpanded] = React.useState<Set<number>>(() => {
@@ -317,7 +317,7 @@ export function CollectionTree({
     null
   );
   const [newName, setNewName] = React.useState("");
-  // 「换外观」弹层目标（sync-tags-and-collection-icons task 4.2）
+  // Target collection for the appearance dialog
   const [appearanceTarget, setAppearanceTarget] =
     React.useState<CollectionRow | null>(null);
 
@@ -325,7 +325,7 @@ export function CollectionTree({
     try {
       localStorage.setItem(EXPAND_KEY, JSON.stringify([...expanded]));
     } catch {
-      // localStorage 不可用时静默（隐私模式等）
+      // Silently ignore when localStorage is unavailable (e.g. private mode)
     }
   }, [expanded]);
 
@@ -382,7 +382,7 @@ export function CollectionTree({
   }
 
   function remove(c: CollectionRow) {
-    // spec：删除分类只解除分组，条目保留；子分类提升一级（design D6）
+    // Deleting only ungroups: items are kept and child collections are promoted one level
     if (!window.confirm(`删除分类「${c.name}」？其中条目不会被删除，子分类将提升一级。`))
       return;
     fetch(`/api/collections/${c.id}`, { method: "DELETE" }).then((r) => {
@@ -393,7 +393,7 @@ export function CollectionTree({
 
   const rootNodes = byParent.get(null) ?? [];
 
-  // 前端祖先校验（task 4.3 双份之一）：目标不得为自身后代；服务端 PATCH 再校验一次
+  // Frontend ancestor check; the server validates again on PATCH
   function handleMove(
     id: number,
     newParent: number | null,
@@ -426,7 +426,7 @@ export function CollectionTree({
         </div>
       )}
 
-      {/* 常驻范围：全部 / 未分类（站酷行：hover 浅底圆角，选中洋红浅底） */}
+      {/* Persistent scopes: All / Uncategorized */}
       <ul className="flex flex-col gap-0.5">
         <li>
           <button
@@ -497,7 +497,7 @@ export function CollectionTree({
             depth={0}
           />
         ))}
-        {/* 新建分类入口（showHeader=false 时标题行 ➕ 由本虚行替代，Notion/站酷列表式） */}
+        {/* New-collection entry row for headerless layouts */}
         {creatingParent === null && (
           <li>
             <button
@@ -514,14 +514,13 @@ export function CollectionTree({
         )}
       </ul>
 
-      {/* 换外观弹层（task 4.2）：图标 + 主题色 */}
+      {/* Appearance dialog: icon + theme color */}
       <CollectionAppearanceDialog
         collection={appearanceTarget}
         onClose={() => setAppearanceTarget(null)}
         onChanged={onChanged}
       />
 
-      {/* 新建输入框 */}
       {creatingParent !== null && (
         <div className="mt-1 flex gap-1">
           <input

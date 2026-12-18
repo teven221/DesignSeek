@@ -49,19 +49,19 @@ type Notice = {
   kind: "success" | "duplicate" | "error" | "info";
   title: string;
   message?: string;
-  /** 重复项可一键强制保存（spec 2.6） */
+  /** Duplicate entries offer one-click forced save */
   forceFiles?: File[];
 };
 
 let noticeSeq = 1;
 
-// 图墙主壳（upgrade-collections-gallery-browse task 3.1–3.7、4.1–4.4、6.2–6.4）：
-// 单页范围浏览（URL ?collection= 承载，可回退）、卡片拖拽归类、集内排序、
-// 外部拖入采集（types 分发：内部标记 → 归类/排序；URL → 下载入库；文件 → 上传，design D9）
+// Wall shell: scope-scoped browsing (?collection= / ?tag= carried in the URL, back-navigable),
+// card drag-to-collect, in-collection reorder, and external drop ingest
+// (internal markers → collect/reorder; URLs → download; files → upload).
 
 function extractImageUrls(dt: DataTransfer): string[] {
   const urls: string[] = [];
-  // text/uri-list 优先（拖 <img> 时 Chrome 必带），# 开头是注释行
+  // Prefer text/uri-list (Chrome always provides it when dragging <img>); # lines are comments
   const uriList = dt.getData("text/uri-list");
   if (uriList) {
     for (const line of uriList.split(/\r?\n/)) {
@@ -69,7 +69,7 @@ function extractImageUrls(dt: DataTransfer): string[] {
       if (u && !u.startsWith("#") && /^https?:\/\//.test(u)) urls.push(u);
     }
   }
-  // 回退：从 text/html 里取 img src
+  // Fallback: pull img src out of text/html
   if (urls.length === 0) {
     const html = dt.getData("text/html");
     if (html) {
@@ -87,8 +87,8 @@ function WallShellInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // ---- 范围（task 3.1/3.3 + sync-tags-and-collection-icons task 4.1）：
-  // ?collection=all|none|<id> 或 ?tag=<id>，URL 承载可回退；两者互斥（tag 优先，互写清除对方） ----
+  // ---- Scope: ?collection=all|none|<id> or ?tag=<id>, carried in the URL so it is
+  // back-navigable; the two are mutually exclusive (tag wins, each clears the other) ----
   const scopeRaw = searchParams.get("collection") ?? "all";
   const tagScopeRaw = searchParams.get("tag");
   const tagScopeId =
@@ -103,7 +103,7 @@ function WallShellInner() {
       : null;
 
   function changeScope(v: string) {
-    // 切到分类范围即退出标签范围（互斥互写，design D8）
+    // Switching to a collection scope exits the tag scope (mutually exclusive)
     const target = v === "all" ? "/" : `/?collection=${v}`;
     router.push(target);
   }
@@ -113,19 +113,19 @@ function WallShellInner() {
     router.push(target);
   }
 
-  // ---- 筛选状态 ----
+  // ---- Filter state ----
   const [q, setQ] = React.useState("");
   const [debouncedQ, setDebouncedQ] = React.useState("");
   const [activeTags, setActiveTags] = React.useState<string[]>([]);
   const [color, setColor] = React.useState<ColorFilter>(null);
-  // 结构化筛选维度（filter-dims-v2）：导入时间/类型/大小
+  // Structured filter dimensions: import date / format / filesize
   const [datePreset, setDatePreset] = React.useState<DatePreset | null>(null);
   const [formats, setFormats] = React.useState<FormatKey[]>([]);
   const [fileSizes, setFileSizes] = React.useState<FileSizeKey[]>([]);
-  // 筛选下拉单实例展开（FilterBar 受控）
+  // Only one filter dropdown open at a time (FilterBar is controlled)
   const [filterOpenId, setFilterOpenId] = React.useState<string | null>(null);
-  // 侧栏收起（zcool-sidebar-collapse + scroll-isolation-adaptive）：
-  // 手动偏好存 localStorage；无偏好时跟随窗口宽度（<1280px 自动收起）
+  // Sidebar collapse: manual preference persisted in localStorage; without one it
+  // follows the window width (auto-collapse below 1280px)
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
   const sidebarPrefRef = React.useRef<"collapsed" | "expanded" | null>(null);
   React.useEffect(() => {
@@ -137,7 +137,7 @@ function WallShellInner() {
       sidebarPrefRef.current = null;
     }
     const apply = () => {
-      // 窄窗口强制收起（自适应优先）；宽窗口用手动偏好（无偏好则展开）
+      // Narrow windows force collapse; wide windows use the manual preference (expanded by default)
       if (window.innerWidth < 1280) {
         setSidebarCollapsed(true);
         return;
@@ -156,13 +156,13 @@ function WallShellInner() {
     try {
       localStorage.setItem("desginseek-sidebar", next ? "collapsed" : "expanded");
     } catch {
-      // 仅本次会话生效
+      // Preference only lasts for this session
     }
   }
-  // 图墙列数（task 2.4）：滑块 2~10，localStorage 持久化
+  // Wall column count: slider 2-10, persisted in localStorage
   const [cols, setCols] = React.useState(5);
 
-  // ---- 列表状态 ----
+  // ---- List state ----
   const [items, setItems] = React.useState<ItemSummary[]>([]);
   const [total, setTotal] = React.useState(0);
   const [page, setPage] = React.useState(1);
@@ -171,20 +171,20 @@ function WallShellInner() {
   const [reloadTick, setReloadTick] = React.useState(0);
   const refresh = React.useCallback(() => setReloadTick((t) => t + 1), []);
 
-  // ---- 侧栏数据 ----
+  // ---- Sidebar data ----
   const [collections, setCollections] = React.useState<CollectionRow[]>([]);
   const [tags, setTags] = React.useState<TagRow[]>([]);
   const [tagGroups, setTagGroups] = React.useState<TagGroupRow[]>([]);
   const [totalItems, setTotalItems] = React.useState(0);
   const [uncategorizedCount, setUncategorizedCount] = React.useState(0);
 
-  // ---- 上传 / 提示 ----
+  // ---- Upload / notices ----
   const [notices, setNotices] = React.useState<Notice[]>([]);
   const [dragging, setDragging] = React.useState(false);
-  // 详情查看：在图墙列表区域原地打开（左侧栏/顶栏保留），返回后恢复列表滚动位置
+  // Detail view opens in place of the wall list (sidebar/topbar kept); scroll restored on return
   const [detailId, setDetailId] = React.useState<number | null>(null);
   const savedScrollRef = React.useRef(0);
-  // 图墙唯一滚动容器（scroll-isolation-adaptive）：页面本体不滚，滚动记忆也挂这里
+  // The wall's only scroll container (the page body never scrolls); scroll memory lives here
   const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
 
   function openDetail(id: number) {
@@ -195,7 +195,7 @@ function WallShellInner() {
   function closeDetail() {
     const y = savedScrollRef.current;
     setDetailId(null);
-    // 列表重新挂载后恢复原滚动位置
+    // Restore the scroll position after the list remounts
     requestAnimationFrame(() => scrollContainerRef.current?.scrollTo(0, y));
   }
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -203,29 +203,29 @@ function WallShellInner() {
     () => {}
   );
 
-  // ---- 拖拽归类（task 4.1/4.2）：dragstart 写入、drop 到侧栏分类时读取 ----
+  // ---- Drag-to-collect: written on dragstart, read on drop onto a sidebar collection ----
   const dropItemsRef = React.useRef<number[]>([]);
   const dropCollectionRef = React.useRef<number | null>(null);
 
-  // ---- URL 抓取任务 ----
+  // ---- URL fetch jobs ----
   const [fetchOpen, setFetchOpen] = React.useState(false);
   const [jobIds, setJobIds] = React.useState<number[]>([]);
   const [jobs, setJobs] = React.useState<IngestJob[]>([]);
 
-  // ---- 批量选择 ----
+  // ---- Bulk selection ----
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
   const [collectDialogOpen, setCollectDialogOpen] = React.useState(false);
-  // 批量打标（sync-tags-and-collection-icons task 3.4/3.5）
+  // Bulk tagging
   const [bulkTagOpen, setBulkTagOpen] = React.useState(false);
 
   const hasFilters = Boolean(
     debouncedQ || activeTags.length > 0 || color || datePreset || formats.length > 0 || fileSizes.length > 0
   );
-  // 集内人工排序仅在分类范围内且无筛选时开放（task 3.5）
+  // Manual in-collection reorder only inside a collection scope with no filters
   const reorderEnabled = scopeCollectionId != null && !hasFilters;
 
-  // 当前范围的名称与面包屑路径（task 3.1 + sync-tags-and-collection-icons task 4.4）：
-  // 标签范围用 @ 前缀（标签 <id> 无名称稳定来源，取侧栏当前标签/组名；组名加 @组/ 形态）
+  // Breadcrumb path of the current scope; tag scopes use an @ prefix (names resolve
+  // from the sidebar's tag/group lists; unknown ids fall back to @#<id>)
   const scopePath = React.useMemo(() => {
     if (tagScopeId != null) {
       const tag = tags.find((t) => t.id === tagScopeId);
@@ -250,14 +250,14 @@ function WallShellInner() {
     scope === "all" ||
     scope === "none" ||
     collections.some((c) => c.id === scopeCollectionId);
-  // 标签范围失效（task 4.1）：id 不在标签也不在组里 → 复用「不存在」空态
+  // Invalid tag scope: the id matches neither a tag nor a group → reuse the not-found empty state
   const tagScopeExists =
     tags.some((t) => t.id === tagScopeId) ||
     tagGroups.some((g) => g.id === tagScopeId);
 
-  // ---- 树序导航（toolbar-billfish-redesign task 2.3）：< > 在母集与子集间上下跳转 ----
-  // 深度优先展开分类树为顺序数组（同级按 sortOrder，再按 id 稳定排序），
-  // 「全部」按 > 进第一个顶层分类；未分类与标签范围不支持（按钮禁用）
+  // ---- Tree-order navigation: < > step between parent/child collections ----
+  // The collection tree is flattened depth-first (siblings by sortOrder then id);
+  // ">" from All enters the first top-level collection; disabled for uncategorized/tag scopes
   const treeOrder = React.useMemo(() => {
     const byParent = new Map<number | null, CollectionRow[]>();
     for (const c of collections) {
@@ -308,7 +308,7 @@ function WallShellInner() {
     if (next != null) changeScope(String(next));
   }
 
-  // 关键词防抖（task 3.2）
+  // Keyword debounce
   React.useEffect(() => {
     const t = setTimeout(() => setDebouncedQ(q.trim()), 300);
     return () => clearTimeout(t);
@@ -331,7 +331,7 @@ function WallShellInner() {
     loadSidebar();
   }, [loadSidebar]);
 
-  // ---- 列表加载：筛选/范围变化重置到第 1 页，滚动翻页追加 ----
+  // ---- List loading: filter/scope changes reset to page 1, infinite scroll appends ----
   const load = React.useCallback(
     async (targetPage: number, append: boolean) => {
       setLoading(true);
@@ -342,7 +342,7 @@ function WallShellInner() {
       else if (color?.mode === "hex") sp.set("color", color.hex);
       if (tagScopeId != null) sp.set("tag", String(tagScopeId));
       else if (scope !== "all") sp.set("collection", scope);
-      // 结构化筛选维度（filesize-band-filter）：format/filesize 多值逗号分隔，date 单值
+      // Structured dimensions: format/filesize take comma-separated values, date is single
       if (datePreset) sp.set("date", datePreset);
       if (formats.length > 0) sp.set("format", formats.join(","));
       if (fileSizes.length > 0) sp.set("filesize", fileSizes.join(","));
@@ -386,7 +386,7 @@ function WallShellInner() {
     fileSizes,
   ]);
 
-  // 列数持久化（task 2.4）：挂载读一次，变化写回
+  // Column count persistence: read once on mount, write back on change
   React.useEffect(() => {
     const saved = Number(window.localStorage.getItem("wall-cols"));
     if (saved >= 2 && saved <= 10) setCols(saved);
@@ -395,7 +395,7 @@ function WallShellInner() {
     window.localStorage.setItem("wall-cols", String(cols));
   }, [cols]);
 
-  // 滚动翻页（task 3.1）
+  // Infinite scroll paging
   const sentinelRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     const el = sentinelRef.current;
@@ -414,11 +414,11 @@ function WallShellInner() {
 
   React.useEffect(() => {
     if (page > 1) load(page, true);
-    // 仅翻页触发；筛选变化的加载由上面 effect 负责
+    // Fires on page changes only; filter-driven loads are handled by the effect above
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
-  // ---- 上传（task 2.3）：文件选择 / 拖拽 / 粘贴 三入口共用 ----
+  // ---- Upload: shared by the file picker / drag-drop / paste entry points ----
   const pushNotice = React.useCallback((n: Omit<Notice, "id">) => {
     const id = noticeSeq++;
     setNotices((prev) => [...prev, { ...n, id }]);
@@ -429,8 +429,8 @@ function WallShellInner() {
     }
   }, []);
 
-  // ---- 上传/采集自动归类（scope 为具体分类时）----
-  // 新入库条目直接归入当前分类；归属 API 自带规则：含子分类的母集返回 400，此时提示手动归类
+  // ---- Auto-assign newly ingested items to the current collection scope ----
+  // The assign API rejects parents that have children (400); fall back to a manual-assign hint
   const autoAssignScope = React.useCallback(
     async (itemIds: number[]): Promise<void> => {
       if (scopeCollectionId == null || itemIds.length === 0) return;
@@ -482,7 +482,7 @@ function WallShellInner() {
         const data = await resp.json();
         const results: UploadResult[] = data.results ?? [];
         const dupFiles: File[] = [];
-        // 本次实际入库的新条目 id（duplicate/failed 无新条目）
+        // Ids actually saved this round (duplicates/failures contribute none)
         const savedIds = results
           .filter((r) => r.status === "saved" && r.itemId != null)
           .map((r) => r.itemId!);
@@ -506,7 +506,6 @@ function WallShellInner() {
             });
           }
         }
-        // 上传自动归类：当前在具体分类范围时，新入库条目直接归入该分类
         await autoAssignScope(savedIds);
         if (results.length > 0) {
           refresh();
@@ -523,10 +522,10 @@ function WallShellInner() {
     [pushNotice, refresh, loadSidebar, autoAssignScope]
   );
 
-  // 粘贴/拖拽监听里的回调始终保持最新（ref 转发）
+  // Paste/drop listeners always see the latest callback (forwarded via ref)
   handleUploadRef.current = handleUpload;
 
-  // 粘贴入口
+  // Paste entry point
   React.useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       const files = Array.from(e.clipboardData?.files ?? []);
@@ -539,9 +538,9 @@ function WallShellInner() {
     return () => window.removeEventListener("paste", onPaste);
   }, []);
 
-  // ---- 拖入分发（task 6.2/6.3/6.4，design D9）----
-  // dragover 只看 types：内部标记不触发遮罩（归类/排序在组件层处理）；
-  // Files / URL 数据 → 显示「松开即入库」遮罩；drop 时按类型分流。
+  // ---- External drop dispatch ----
+  // dragover inspects types only: internal markers never trigger the overlay (collect/
+  // reorder is handled at the component level); Files/URL data show it, drop routes by type.
   const ingestUrlsRef = React.useRef<(urls: string[]) => void>(() => {});
 
   const submitDownloadJobs = React.useCallback(
@@ -555,7 +554,7 @@ function WallShellInner() {
         return;
       }
       try {
-        // pageUrl 缺省（task 6.1）：拖拽采集只有图片直链
+        // pageUrl omitted: drag ingest only carries direct image links
         const resp = await fetch("/api/fetch/download", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -581,8 +580,8 @@ function WallShellInner() {
   ingestUrlsRef.current = submitDownloadJobs;
 
   React.useEffect(() => {
-    // 只认外部图片/文件特征：内部标记（卡片/分类/标签/标签组）永不触发采集遮罩；
-    // 站内 img 默认拖拽（详情大图/略图已禁 draggable）即使漏出也不带这些特征
+    // Only external Files/uri-list signatures trigger ingest; internal drag markers
+    // (cards/collections/tags/tag groups) never do; in-page img drags are harmless.
     const isExternalIngest = (types: ArrayLike<string>) => {
       const arr = Array.from(types);
       if (
@@ -613,7 +612,7 @@ function WallShellInner() {
         handleUploadRef.current(files);
         return;
       }
-      // 网页图片采集（task 6.3）：提取 URL 走下载链路；站内 URL（误拖站内图）忽略
+      // Web image ingest: extract URLs into the download pipeline; same-origin URLs are ignored
       const urls = extractImageUrls(dt).filter((u) => {
         try {
           return new URL(u, location.href).origin !== location.origin;
@@ -623,7 +622,7 @@ function WallShellInner() {
       });
       ingestUrlsRef.current(urls);
     };
-    // 拖拽以任何方式结束（含 ESC 取消、拖回源处松手）都收起遮罩，避免卡死
+    // Collapse the overlay when the drag ends in any way (ESC, drop back at source) to avoid sticking
     const onEnd = () => setDragging(false);
     window.addEventListener("dragover", onOver);
     window.addEventListener("dragleave", onLeave);
@@ -637,7 +636,7 @@ function WallShellInner() {
     };
   }, []);
 
-  // ---- 拖拽归类执行（task 4.2）：drop 到侧栏分类 = 批量加入 ----
+  // ---- Drag-to-collect: dropping onto a sidebar collection batch-adds ----
   const assignItems = React.useCallback(
     async (collectionId: number) => {
       const ids = dropItemsRef.current;
@@ -669,7 +668,7 @@ function WallShellInner() {
     [collections, pushNotice, refresh, loadSidebar]
   );
 
-  // 分类换父 / 同级插入 / 回顶层（task 4.3）：服务端环校验，失败弹原因
+  // Collection reparent / sibling insert / move to top: server-side cycle check alerts on failure
   const moveCollection = React.useCallback(
     async (id: number, newParent: number | null, sortOrder?: number) => {
       dropCollectionRef.current = null;
@@ -691,7 +690,7 @@ function WallShellInner() {
     [loadSidebar]
   );
 
-  // ---- 集内排序（task 3.5）：拖放目标卡片 = 插到它前面，全量序回传 ----
+  // ---- In-collection reorder: dropping on a card inserts before it; full order persisted ----
   const reorderDrop = React.useCallback(
     async (targetItemId: number, draggedIds: number[]) => {
       if (scopeCollectionId == null) return;
@@ -703,7 +702,7 @@ function WallShellInner() {
         .map((id) => items.find((i) => i.id === id))
         .filter((i): i is ItemSummary => Boolean(i));
       const next = [...rest.slice(0, idx), ...draggedItems, ...rest.slice(idx)];
-      // 乐观更新，再持久化
+      // Optimistic update, then persist
       setItems(next);
       const resp = await fetch(`/api/collections/${scopeCollectionId}/items`, {
         method: "PATCH",
@@ -715,7 +714,7 @@ function WallShellInner() {
     [items, scopeCollectionId, refresh]
   );
 
-  // ---- 抓取任务轮询（task 2.5）：状态逐项可见；有新入库则刷新墙 ----
+  // ---- Fetch job polling: per-job status; refresh the wall when new items land ----
   const prevStatuses = React.useRef<Map<number, string>>(new Map());
   React.useEffect(() => {
     if (jobIds.length === 0) return;
@@ -726,7 +725,7 @@ function WallShellInner() {
         const fresh: IngestJob[] = data.jobs ?? [];
         setJobs(fresh);
         let changed = false;
-        // 新变为 success 的 job：其入库条目要自动归入当前分类范围
+        // Jobs newly turned success: auto-assign their items to the current scope
         const newlySaved: number[] = [];
         for (const j of fresh) {
           const prev = prevStatuses.current.get(j.id);
@@ -742,14 +741,13 @@ function WallShellInner() {
           (j) => j.status === "success" || j.status === "failed"
         );
         if (changed && fresh.some((j) => j.status === "success")) {
-          // 采集自动归类：与上传同规则（scope 为具体分类时归入，母集由 API 拒绝并提示）
           await autoAssignScope(newlySaved);
           refresh();
           loadSidebar();
         }
         if (allDone) clearInterval(timer);
       } catch {
-        // 轮询失败静默，下个周期重试
+        // Poll failures are silent; retried on the next tick
       }
     }, 1200);
     return () => clearInterval(timer);
@@ -764,7 +762,7 @@ function WallShellInner() {
     setNotices((prev) => prev.filter((x) => x.id !== id));
   }
 
-  // ---- 拖拽打标（sync-tags-and-collection-icons task 3.2/D9）：卡片拖到标签节点 = 批量加该标签 ----
+  // ---- Drag-to-tag: dropping cards on a tag node bulk-adds that tag ----
   const assignTags = React.useCallback(
     async (itemIds: number[], tagName: string) => {
       const resp = await fetch("/api/items/bulk-tags", {
@@ -789,7 +787,7 @@ function WallShellInner() {
     [pushNotice, refresh, loadSidebar]
   );
 
-  // ---- 批量操作（task 4.2）----
+  // ---- Bulk actions ----
   function toggleSelect(id: number) {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -833,10 +831,10 @@ function WallShellInner() {
 
   return (
     <>
-      {/* 顶栏（zcool-header-layout）：站酷式单行通栏——logo + 居中搜索 + 右侧操作组；
-          树导航/筛选/滑块/计数下沉为内容区工具条（随内容滚动，站酷同行为） */}
+      {/* Top bar: single-row header — logo + centered search + right-side actions;
+          tree nav/filters/slider/counters live in the content toolbar below */}
       <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-4 bg-background px-4">
-        {/* 品牌（从侧栏上移，站酷通栏 logo 位）+ 侧栏收起开关（站酷同位置） */}
+        {/* Brand mark + sidebar collapse toggle */}
         <div className="flex flex-none items-center gap-2">
           <BrandMark />
           <button
@@ -849,7 +847,7 @@ function WallShellInner() {
             <PanelLeft className="h-4 w-4" />
           </button>
         </div>
-        {/* 居中搜索框（胶囊浅底无边框，聚焦白底 + 洋红细环） */}
+        {/* Centered pill search box, white on focus with a thin accent ring */}
         <div className="flex min-w-0 flex-1 justify-center">
           <div className="relative w-full min-w-40 max-w-md">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -870,7 +868,7 @@ function WallShellInner() {
             )}
           </div>
         </div>
-        {/* 右侧操作组 */}
+        {/* Right-side actions */}
         <div className="flex flex-none items-center gap-2">
           <Button
             variant="secondary"
@@ -922,17 +920,16 @@ function WallShellInner() {
         collapsed={sidebarCollapsed}
       />
 
-      {/* 图墙（task 3.1）：CSS 多列瀑布流，范围内按集内序/入库时间序；
-          detailId 时列表区域原地切换为详情面板（顶栏/侧栏保留） */}
+      {/* Wall: CSS multi-column masonry ordered by in-collection/import time;
+          while detailId is set the list area swaps to the detail panel (topbar/sidebar kept) */}
       <main
         className={cn(
           "flex h-screen flex-col overflow-hidden pt-14 transition-[padding] duration-200",
           sidebarCollapsed ? "pl-14" : "pl-60"
         )}
       >
-        {/* 工具条（scroll-isolation-adaptive）：固定不滚；滚轮只作用于下方图墙 */}
+        {/* Toolbar stays fixed; the wheel only scrolls the wall below */}
         <div className="z-20 bg-background px-4 pb-2 pt-5">
-          {/* 工具条（zcool-header-layout）：站酷式随内容滚动——树导航/面包屑/筛选/滑块/计数 */}
           <div className="flex items-center gap-2">
             <div className="flex flex-none items-center gap-0.5">
               <button
@@ -964,7 +961,7 @@ function WallShellInner() {
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
-            {/* 面包屑：标签范围 @ 前缀 */}
+            {/* Breadcrumb: tag scopes use an @ prefix */}
             <div className="flex min-w-0 flex-none items-center gap-1 text-sm">
               {(scope !== "all" || tagScopeId != null) && (
                 <>
@@ -980,7 +977,7 @@ function WallShellInner() {
                 </>
               )}
               <span className="truncate font-medium">{scopePath.join(" / ")}</span>
-              {/* 分类标记小号同步（task 4.4）：当前分类的图标与主题色 */}
+              {/* Small marker: current collection's icon and accent color */}
               {(() => {
                 const cur = collections.find((c) => c.id === scopeCollectionId);
                 if (!cur || (!cur.icon && !cur.color)) return null;
@@ -1007,7 +1004,7 @@ function WallShellInner() {
                 onFileSizesChange={setFileSizes}
               />
             </div>
-            {/* 列数滑块（task 2.4）：2~10 列，localStorage 持久化 */}
+            {/* Column slider: 2-10 columns, persisted in localStorage */}
             <div
               className="ml-auto flex flex-none items-center gap-1.5"
               title="调整缩略图大小（列数）"
@@ -1028,7 +1025,7 @@ function WallShellInner() {
               </span>
             </div>
           </div>
-          {/* 计数 + 清除筛选 + 范围说明 */}
+          {/* Count + clear filters + scope hint */}
           <div className="mt-1.5 flex h-7 items-center justify-between text-xs text-muted-foreground">
             <div className="flex items-center gap-3">
               <span>{hasFilters ? `${total} 个结果` : `${total} 个素材`}</span>
@@ -1047,7 +1044,7 @@ function WallShellInner() {
             </div>
           </div>
         </div>
-        {/* 图墙：唯一滚动区（鼠标在侧栏/顶栏/工具条上滚动不产生页面滚动） */}
+        {/* Wall: the only scrollable region (wheel over sidebar/topbar/toolbar never scrolls) */}
         <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto">
           <div className="p-4 pt-3">
           {detailId != null ? (
@@ -1061,7 +1058,7 @@ function WallShellInner() {
           ) : (
             <>
           {tagScopeId != null && !tagScopeExists && !loading ? (
-            /* 标签范围不存在（task 4.1）：无效 id 复用「不存在」空态模式 */
+            /* Invalid tag scope reuses the not-found empty state */
             <div className="mx-auto mt-16 max-w-md rounded-sm border border-border bg-card p-8 text-center">
               <p className="text-sm text-muted-foreground">标签或标签组不存在或已被删除</p>
               <Button
@@ -1074,7 +1071,7 @@ function WallShellInner() {
               </Button>
             </div>
           ) : scope !== "all" && !scopeExists && !loading ? (
-            /* 分类不存在（task 3.6）：无效 id 显示回全部入口 */
+            /* Invalid collection id shows the back-to-all empty state */
             <div className="mx-auto mt-16 max-w-md rounded-sm border border-border bg-card p-8 text-center">
               <p className="text-sm text-muted-foreground">分类不存在或已被删除</p>
               <Button
@@ -1117,7 +1114,7 @@ function WallShellInner() {
             </div>
           ) : total === 0 && !hasFilters ? (
             scope === "none" ? (
-              /* 未分类清空（task 3.1） */
+              /* Empty uncategorized state */
               <div className="mx-auto mt-16 max-w-md rounded-sm border border-border bg-card p-8 text-center">
                 <h2 className="text-lg font-light">没有未分类的素材</h2>
                 <p className="mt-2 text-sm text-muted-foreground">
@@ -1133,7 +1130,7 @@ function WallShellInner() {
                 </Button>
               </div>
             ) : (
-              /* 空库引导（task 3.1） */
+              /* Empty-library onboarding */
               <div className="mx-auto mt-16 max-w-md rounded-sm border border-border bg-card p-8 text-center">
                 <h2 className="text-lg font-light">图墙还是空的</h2>
                 <p className="mt-2 text-sm text-muted-foreground">
@@ -1155,7 +1152,7 @@ function WallShellInner() {
           ) : (
             !loading &&
             hasFilters && (
-              /* 无匹配空态（task 3.2） */
+              /* No-match empty state */
               <div className="mx-auto mt-16 max-w-md rounded-sm border border-border bg-card p-8 text-center">
                 <p className="text-sm text-muted-foreground">
                   没有符合当前筛选的素材
@@ -1184,7 +1181,7 @@ function WallShellInner() {
         </div>
       </main>
 
-      {/* 拖拽遮罩（task 6.2）：外部拖入显示「松开即入库」 */}
+      {/* Drag overlay: external drops show "drop to save" */}
       {dragging && (
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/70">
           <div className="rounded-sm border-2 border-dashed border-accent px-10 py-6 text-lg">
@@ -1193,9 +1190,7 @@ function WallShellInner() {
         </div>
       )}
 
-      {/* 右侧详情面板（已改为列表区原地查看，见 main 内条件渲染） */}
-
-      {/* 批量操作条（task 4.2） */}
+      {/* Bulk action bar */}
       {selectedIds.size > 0 && (
         <div className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-sm border border-border bg-card px-3 py-2 shadow-lg">
           <span className="text-sm">已选 {selectedIds.size} 项</span>
@@ -1240,7 +1235,7 @@ function WallShellInner() {
         }}
       />
 
-      {/* 批量打标弹层（sync-tags-and-collection-icons task 3.4） */}
+      {/* Bulk tag dialog */}
       <BulkTagDialog
         open={bulkTagOpen}
         itemIds={[...selectedIds]}
@@ -1258,7 +1253,7 @@ function WallShellInner() {
         }}
       />
 
-      {/* 上传结果提示 */}
+      {/* Upload result notices */}
       <div className="fixed bottom-4 right-4 z-40 flex w-80 flex-col gap-2">
         {notices.map((n) => (
           <div
@@ -1303,7 +1298,7 @@ function WallShellInner() {
   );
 }
 
-// useSearchParams 需要 Suspense 边界（Next.js 要求）
+// useSearchParams requires a Suspense boundary (Next.js requirement)
 export function WallShell() {
   return (
     <React.Suspense
@@ -1319,7 +1314,7 @@ export function WallShell() {
   );
 }
 
-// 批量加入分类对话框（task 4.4）：多选目标分类，一个条目可属多个分类（多归属不变）
+// Add-to-collections dialog: multi-select targets; one item can join multiple collections
 function AddToCollectionsDialog({
   open,
   onClose,
@@ -1370,7 +1365,7 @@ function AddToCollectionsDialog({
         <>
           <div className="flex max-h-64 flex-col gap-1 overflow-y-auto">
             {rows.map((c) => {
-              // 归属规则：含子分类的母集不直接收图（仅查看聚合），弹窗内禁选
+              // Membership rule: parents with children never take items directly; disabled here
               const isParent = rows.some((r) => r.parentId === c.id);
               return (
                 <label

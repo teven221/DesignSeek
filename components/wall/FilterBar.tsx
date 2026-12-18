@@ -13,9 +13,10 @@ import {
   type FileSizeKey,
 } from "@/lib/filters";
 
-// 顶栏第二行筛选下拉条（filter-dims-v2）：颜色 / 导入时间 / 类型 / 大小 四个下拉。
-// 手写轻量 Popover——触发钮 + 绝对定位面板，点外部/Esc 关闭，单实例展开。
-// 注意：根容器绝不能用 overflow-x-auto（横向溢出时成为滚动容器会把面板裁剪掉，窄窗口「点不开」的根因）。
+// Filter dropdown row: color / import date / type / size.
+// Hand-rolled lightweight popover: trigger button + absolutely positioned
+// panel, closes on outside click or Esc, one instance open at a time.
+// The root must NOT use overflow-x-auto: a scroll container clips the panels.
 
 interface DropdownProps {
   id: string;
@@ -24,10 +25,10 @@ interface DropdownProps {
   icon: React.ReactNode;
   label: string;
   activeCount: number;
-  /** 触发钮左侧色点（颜色下拉用当前筛选色显示） */
+  /** Color dot on the trigger (shows the current filter color) */
   dotColor?: string | null;
   children: React.ReactNode;
-  /** 面板宽度 class（默认 w-52） */
+  /** Panel width class (default w-52) */
   panelClass?: string;
 }
 
@@ -108,7 +109,7 @@ function FilterDropdown({
   );
 }
 
-/** 面板内选项行（checkbox 样式；单选/多选共用） */
+/** Option row inside a panel (checkbox style; shared by single/multi-select) */
 function OptionRow({
   label,
   checked,
@@ -156,21 +157,21 @@ function panelFooter(onClear: () => void, hasValue: boolean) {
   );
 }
 
-// ---------- 主组件 ----------
+// ---------- Main component ----------
 
 export interface FilterBarProps {
   openId: string | null;
   onOpenChange: (id: string | null) => void;
-  // 颜色（12 大类 + 自定义取色）
+  // Color (12 families + custom picker)
   color: ColorFilter;
   onColorChange: (v: ColorFilter) => void;
-  // 导入时间（单选：今日/本周/本月）
+  // Import date (single choice)
   datePreset: DatePreset | null;
   onDatePresetChange: (v: DatePreset | null) => void;
-  // 类型（多选）
+  // Format (multi-select)
   formats: FormatKey[];
   onFormatsChange: (v: FormatKey[]) => void;
-  // 大小（多选互斥区间：≤1MB / 1~10MB / 10~50MB / >50MB）
+  // Size (mutually exclusive bands)
   fileSizes: FileSizeKey[];
   onFileSizesChange: (v: FileSizeKey[]) => void;
 }
@@ -184,14 +185,14 @@ const FORMAT_LABELS: Record<FormatKey, string> = {
   svg: "SVG",
 };
 
-/** 多选维度 toggle 辅助 */
+/** Toggle helper for multi-select dimensions */
 function toggleValue<T>(list: T[], v: T): T[] {
   return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
 }
 
 export function FilterBar(props: FilterBarProps) {
   const { openId, onOpenChange } = props;
-  // 颜色下拉触发钮的当前色点：大类用代表色变量，自定义用实际色值
+  // Trigger dot: families use their CSS variable, custom uses the actual hex
   const dotColor =
     props.color?.mode === "hex"
       ? props.color.hex
@@ -200,9 +201,9 @@ export function FilterBar(props: FilterBarProps) {
         : null;
 
   return (
-    /* 根容器不加 overflow：面板向下溢出展示，横向 4 个下拉不会溢出（filter-dims-v2 design D1） */
+    /* No overflow on the root: panels render below; the four dropdowns never overflow horizontally */
     <div className="flex items-center gap-1.5">
-      {/* 颜色：弹出 12 大类色板 + 自定义取色 */}
+      {/* Color: 12-family palette + custom picker */}
       <FilterDropdown
         id="color"
         openId={openId}
@@ -216,7 +217,7 @@ export function FilterBar(props: FilterBarProps) {
         <ColorPicker value={props.color} onChange={props.onColorChange} />
       </FilterDropdown>
 
-      {/* 导入时间（单选：今日/本周/本月） */}
+      {/* Import date (single choice) */}
       <FilterDropdown
         id="date"
         openId={openId}
@@ -236,7 +237,7 @@ export function FilterBar(props: FilterBarProps) {
         {panelFooter(() => props.onDatePresetChange(null), props.datePreset != null)}
       </FilterDropdown>
 
-      {/* 类型（多选） */}
+      {/* Format (multi-select) */}
       <FilterDropdown
         id="format"
         openId={openId}
@@ -256,7 +257,7 @@ export function FilterBar(props: FilterBarProps) {
         {panelFooter(() => props.onFormatsChange([]), props.formats.length > 0)}
       </FilterDropdown>
 
-      {/* 文件大小（多选互斥区间：≤1MB / 1~10MB / 10~50MB / >50MB） */}
+      {/* File size (mutually exclusive bands) */}
       <FilterDropdown
         id="filesize"
         openId={openId}

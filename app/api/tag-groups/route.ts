@@ -3,8 +3,8 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { tag_groups } from "@/lib/db/schema";
 
-// 标签组列表 + 创建（sync-tags-and-collection-icons task 2.1）
-// GET 返回平铺数组（含 itemCount = 组内标签关联条目的去重数），前端组树（design D5）
+// Tag group list + create
+// GET returns a flat array with itemCount (deduped items linked to the group's tags), consumed by the group tree
 
 export async function GET() {
   const rows = await db.all<{
@@ -52,7 +52,7 @@ export async function POST(req: Request) {
   if (existing) {
     return NextResponse.json({ error: "同名标签组已存在" }, { status: 409 });
   }
-  // 同级排序：追加到末尾（间断数值法，与分类一致）
+  // Sibling ordering: append to the end with gap numbering (same as collections)
   const siblings = await db.all<{ max_so: number | null }>(
     sql`SELECT MAX(sort_order) AS max_so FROM tag_groups`
   );

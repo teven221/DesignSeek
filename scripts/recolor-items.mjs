@@ -1,8 +1,8 @@
-// 存量条目主色重算（透明像素修正的一次性脚本）
-// 背景：旧算法 sharp stats().dominant 把透明背景当黑色统计，透明 PNG 主色被存成极暗色（c≈0），
-// 颜色大类筛选失真。新算法见 lib/images.ts extractDominant（面积主导色，跳过透明像素）。
-// 用法：DATA_DIR=./data npx tsx scripts/recolor-items.mjs（默认只重算 oklch 为空或 c<0.02 的条目；
-//       --all 重算全部）
+// One-off script: recompute dominant colors for existing items (transparent-pixel fix).
+// The old sharp stats().dominant counted transparent backgrounds as black, storing near-black (c≈0)
+// for transparent PNGs and skewing color-family filtering. The new algorithm is lib/images.ts extractDominant.
+// Usage: DATA_DIR=./data npx tsx scripts/recolor-items.mjs (by default only items with null oklch or c<0.02;
+//       --all recomputes everything)
 import Database from "better-sqlite3";
 import { processImage } from "../lib/images";
 import { readFileSync, existsSync } from "node:fs";

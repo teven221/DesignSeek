@@ -3,13 +3,13 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { collection_items, collections, items } from "@/lib/db/schema";
 
-// 收藏集内容（task 4.2/4.3）：查看（按 sort_order）、加入、移出、集内排序
+// Collection contents: view (by sort_order), add, remove, reorder
 
 function collectionIdFrom(params: Promise<{ id: string }>) {
   return params.then(({ id }) => Number(id));
 }
 
-// 集内条目（按持久化顺序）
+// Items in the collection, in persisted order
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -44,7 +44,7 @@ export async function GET(
   });
 }
 
-// 加入收藏集（spec：一个条目可属于多个收藏集）
+// Add items to the collection (an item may belong to multiple collections)
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -60,7 +60,7 @@ export async function POST(
   if (!Number.isInteger(id) || itemIds.length === 0) {
     return NextResponse.json({ error: "缺少 id 或 itemIds" }, { status: 400 });
   }
-  // 归属规则（Billfish 式）：含子分类的母集不直接收图，仅作查看聚合入口；条目归属到叶子分类
+  // Ownership rule (Billfish-style): parent collections with children aggregate only; items belong to leaf collections
   const [child] = await db
     .select({ n: sql<number>`COUNT(*)` })
     .from(collections)
@@ -84,7 +84,7 @@ export async function POST(
   return NextResponse.json({ ok: true });
 }
 
-// 集内排序持久化（spec 4.3：拖动后刷新顺序保持）
+// Persist in-collection order (survives refresh after drag)
 export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -116,7 +116,7 @@ export async function PATCH(
   return NextResponse.json({ ok: true });
 }
 
-// 移出收藏集（spec：条目仍在图墙与搜索中）
+// Remove from the collection (item stays in wall and search)
 export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }

@@ -1,12 +1,13 @@
 @import "tailwindcss";
 
-/* class 策略的暗色变体（.dark 挂在 html 上，见 layout） */
+/* Class-based dark variant (.dark on html, see layout) */
 @custom-variant dark (&:is(.dark *));
 
 /*
- * 画板滚动条（详情查看器）：macOS 悬浮滚动条平时不出现，只有滚动瞬间可见，
- * 用户会以为没有滚动条。样式化 ::-webkit-scrollbar 后 Chromium 改用常驻布局滚动条，
- * 这里把滑块默认透明、鼠标移入画板才显色——平时无视觉噪音，移入即见可拖滑块。
+ * Viewer scrollbar: styling ::-webkit-scrollbar makes Chromium switch to a
+ * persistent layout scrollbar, so the thumb is transparent by default and
+ * colored only while hovering the pane — no visual noise at rest, a visible
+ * draggable thumb on hover.
  */
 .scroll-on-hover {
   scrollbar-gutter: stable;
@@ -36,8 +37,8 @@
 
 
 /*
- * 语义 token 层：全部颜色/圆角集中在此，页面禁止裸色值（design D9）。
- * 初值蒸馏自 save.design 生产 CSS（设计参数，未复制代码与资源）。
+ * Semantic token layer: all colors/radii live here; pages must not use raw values.
+ * Values are distilled design parameters, not copied code or assets.
  */
 :root {
   --background: #fafafa;
@@ -53,18 +54,18 @@
   --secondary-foreground: #262626;
   --accent: #f845fa;
   --accent-hover: #fba2fc;
-  /* 浅色下洋红浅底加深一档，高亮行/选中项可感知（zcool-light-redesign D1） */
+  /* Light theme: soft accent tint one step darker so highlighted rows stay perceptible */
   --accent-soft: #fdf1fd;
-  /* 洋红按钮底上的文字：黑字对比度达标（白字仅 2.9:1） */
+  /* Text on magenta buttons: dark for contrast (white only reaches 2.9:1) */
   --accent-foreground: #1a1319;
-  /* 白底上的洋红文字/图标：用深一档洋红保证 4.5:1（选中态、链接、高亮文字引用） */
+  /* Magenta text/icons on white: one step darker for 4.5:1 contrast */
   --accent-ink: #d620d8;
   --destructive: #e5484d;
   --destructive-foreground: #fafafa;
   --border: #e4e4e4;
   --input: #e4e4e4;
   --ring: #a3a3a3;
-  /* 站酷式圆角基准：卡片/行/弹层更圆润（原 4px） */
+  /* Base radius: rounder cards/rows/popovers */
   --radius: 6px;
 }
 
@@ -84,14 +85,14 @@
   --accent-hover: #fba2fc;
   --accent-soft: #1a1319;
   --accent-foreground: #fba2fc;
-  /* 暗色下 ink 与 accent 同值（深底上 #f845fa 对比度足够） */
+  /* Dark theme: ink equals accent (#f845fa has enough contrast on dark) */
   --accent-ink: #f845fa;
   --destructive: #e5484d;
   --destructive-foreground: #fafafa;
   --border: #262626;
   --input: #262626;
   --ring: #747474;
-  /* 暗色圆角同基准 */
+  /* Dark theme: same base radius */
   --radius: 6px;
 }
 
@@ -133,8 +134,8 @@ body {
 }
 
 /*
- * 交互动效（zcool-light-redesign D3，站酷语言：轻快、150-250ms ease-out）
- * pop-in：筛选面板/取色弹层等浮层进入；fade-in：详情面板等区域出现
+ * Motion: light and quick, 150-250ms ease-out. pop-in for floating panels
+ * (filter/color pickers); fade-in for content regions (detail panel).
  */
 @keyframes pop-in {
   from {
@@ -164,7 +165,7 @@ body {
   animation: fade-in 180ms ease-out both;
 }
 
-/* 侧栏行：站酷式行导航的统一手感（hover 浅底圆角 + 150ms 过渡） */
+/* Sidebar rows: shared hover feedback (muted background + 150ms transition) */
 .side-row {
   transition:
     background-color 150ms ease-out,
@@ -175,8 +176,9 @@ body {
 }
 
 /*
- * 颜色大类代表色（color-family-filter；数据色，非主题色；同收 token 层以满足"页面无裸色值"约束）
- * 深浅两主题恒定同值；lib/color-family.ts 的 COLOR_FAMILIES 按 key 引用
+ * Color family representative colors (data colors, not theme colors; kept in
+ * the token layer so pages use no raw values). Constant across themes;
+ * referenced by key from COLOR_FAMILIES in lib/color-family.ts.
  */
 :root {
   --family-brown: #8b5a2b;

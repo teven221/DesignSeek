@@ -1,10 +1,10 @@
-// 前后端共享的条目/分类/标签形状
+// Item/collection/tag shapes shared by frontend and backend
 
-/** 条目上的标签（sync-tags-and-collection-icons：附带标记色） */
+/** Tag on an item (with palette color) */
 export interface ItemTag {
   id: number;
   name: string;
-  /** 预置色板 hex；null = 未设置 */
+  /** Palette hex; null = unset */
   color: string | null;
 }
 
@@ -37,21 +37,21 @@ export interface ItemsResponse {
 export interface TagRow {
   id: number;
   name: string;
-  /** 归属的标签组；null = 顶层散标签 */
+  /** Owning tag group; null = top-level loose tag */
   groupId: number | null;
-  /** 标记色（预置色板 hex）；null = 未设置 */
+  /** Palette color (hex); null = unset */
   color: string | null;
-  /** 顶层散列排序权重 */
+  /** Sort weight among top-level loose tags */
   sortOrder: number;
   count: number;
 }
 
-/** 标签组（sync-tags-and-collection-icons：一层分组） */
+/** Tag group (single level of grouping) */
 export interface TagGroupRow {
   id: number;
   name: string;
   sortOrder: number;
-  /** 组内全部标签关联条目的去重数 */
+  /** Deduped count of items linked to any tag in the group */
   itemCount: number;
   created_at: string;
 }
@@ -61,13 +61,13 @@ export interface CollectionRow {
   name: string;
   parentId: number | null;
   sortOrder: number;
-  /** 直接归属该分类的条目数 */
+  /** Items directly in this collection */
   itemCount: number;
-  /** 子树内条目数（多归属条目在每个命中分类都计入） */
+  /** Items in the subtree (multi-owned items count in every matching collection) */
   descendantCount: number;
-  /** 标记图标（lib/collection-icons.ts 的 key）；null = 默认文件夹 */
+  /** Icon key from lib/collection-icons.ts; null = default folder */
   icon: string | null;
-  /** 主题色（预置色板 hex）；null = 未设置 */
+  /** Theme color (palette hex); null = unset */
   color: string | null;
   created_at: string;
   containsItem?: boolean;
@@ -90,7 +90,7 @@ export interface UploadResult {
   error?: string;
 }
 
-// ---------- 网页仓库（add-web-repo-aggregate-search） ----------
+// ---------- Web repo ----------
 
 export interface WebCategoryRow {
   id: number;
@@ -100,17 +100,17 @@ export interface WebCategoryRow {
 
 export interface WebCategoriesResponse {
   categories: WebCategoryRow[];
-  /** category_id IS NULL 的站点数（「未分类」不是一行数据，design D1） */
+  /** Sites with category_id IS NULL ("Uncategorized" is not a row) */
   uncategorizedCount: number;
 }
 
 export interface WebSiteRow {
   id: number;
-  /** null = 未分类 */
+  /** null = uncategorized */
   categoryId: number | null;
   name: string;
   url: string;
-  /** null = 书签站点（不可参与聚合搜索） */
+  /** null = bookmark-only site (excluded from aggregated search) */
   searchTemplate: string | null;
   iconUrl: string | null;
   createdAt: string;

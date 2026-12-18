@@ -3,10 +3,10 @@ import { asc, count, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { web_categories, web_sites } from "@/lib/db/schema";
 
-// 网页仓库分类（task 2.1）：列表（含站点数）/ 创建（重名 409）
+// Web repo categories: list (with site counts) / create (duplicate name returns 409)
 
 export async function GET() {
-  // 各分类站点数：左连接聚合计数
+  // Site count per category via left join aggregation
   const rows = await db
     .select({
       id: web_categories.id,
@@ -18,7 +18,7 @@ export async function GET() {
     .groupBy(web_categories.id)
     .orderBy(asc(web_categories.id));
 
-  // 「未分类」不是一行数据，是 category_id IS NULL 的集合（design D1）
+  // "Uncategorized" is not a row; it is the set with category_id IS NULL
   const [unc] = await db
     .select({ n: count() })
     .from(web_sites)

@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { analyzeHtml, largestFromSrcset } from "./fetcher";
 
-// add-web-repo 之后的抓取解析增强回归（修复「未发现可保存的图片」）：
-// 懒加载 data-*、picture source、a[href] 直链、JSON 内嵌裸 URL、占位过滤
+// Regression for enhanced HTML parsing (fixes "no saveable images found"):
+// lazy-load data-* attrs, picture source, a[href] direct links, raw URLs in JSON, placeholder filtering
 
 const BASE = "https://example.com/page";
 

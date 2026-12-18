@@ -26,19 +26,17 @@ import { ColorDistribution } from "@/components/item/ColorDistribution";
 import type { CollectionRow, ItemDetail, ItemSummary, TagRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-// 条目详情面板（Billfish 式）：不再独立跳页，由图墙壳层嵌在右侧打开，左侧栏/图墙保留可见。
-// 工具栏——前后切换 + 位置指示、缩放（25%–200%，画板固定大小，超出出滚动条）、
-// 全屏、水平/垂直翻转、框选标注（icon 化）；
-// 底部略图条（触底续页，点击切换条目）；
-// 右侧栏——标签、区域标注 chips（可叉掉删除）、备注、来源网址、所属收藏集、素材信息
+// Item detail panel: opened in place by the wall shell (sidebar/wall stay visible).
+// Toolbar: prev/next with position, zoom, fullscreen, flips, region annotation; bottom
+// thumbnail strip (paged); right rail: tags, region chips, notes, source, collections, info.
 
 const STRIP_PAGE_SIZE = 60;
 const ZOOM_MIN = 25;
 const ZOOM_MAX = 200;
 const ZOOM_STEP = 5;
 
-// 收藏集树序展开（归属规则）：含子分类的母集只作分组标题不可勾选（查看时点它聚合全部子集图片），
-// 条目归属到叶子分类；无子集的分类（含顶级叶子）可直接勾选。按 sortOrder 深度优先排。
+// Flatten the collection tree depth-first by sortOrder. Parents with children are
+// group headers only (not checkable, they aggregate their subtree); leaves are checkable.
 function collectionsTreeRows(
   rows: CollectionRow[]
 ): { row: CollectionRow; depth: number; isParent: boolean }[] {
@@ -69,9 +67,9 @@ export function ItemDetailPanel({
   onNavigate,
 }: {
   itemId: number;
-  /** 关闭面板（删除成功 / 点 × / ESC） */
+  /** Close the panel (after delete, × click, or ESC) */
   onClose: () => void;
-  /** 略图条/前后按钮切换到另一条目 */
+  /** Navigate to another item via the strip or prev/next */
   onNavigate: (id: number) => void;
 }) {
   const [item, setItem] = React.useState<ItemDetail | null>(null);
@@ -86,10 +84,10 @@ export function ItemDetailPanel({
   const [deleting, setDeleting] = React.useState(false);
   const [regionsMode, setRegionsMode] = React.useState(false);
   const [regions, setRegions] = React.useState<Region[]>([]);
-  // 右栏区域 chip 悬浮时在图上高亮对应区域（默认不显示任何区域框）
+  // Hovering a right-rail region chip highlights it on the image (none shown by default)
   const [hoverRegionId, setHoverRegionId] = React.useState<number | null>(null);
 
-  // 查看器状态：缩放（百分比）/ 水平镜像 / 垂直镜像 / 旋转（90° 步进）/ 全屏
+  // Viewer state: zoom (percent) / horizontal flip / vertical flip / rotation (90° steps) / fullscreen
   const [zoom, setZoom] = React.useState(100);
   const [flipH, setFlipH] = React.useState(false);
   const [flipV, setFlipV] = React.useState(false);
@@ -97,7 +95,7 @@ export function ItemDetailPanel({
   const [fullscreen, setFullscreen] = React.useState(false);
   const stageRef = React.useRef<HTMLDivElement>(null);
 
-  // 底部略图条数据（入库时间倒序，触底续页）
+  // Bottom thumbnail strip data (newest first, load more at the end)
   const [strip, setStrip] = React.useState<ItemSummary[]>([]);
   const [stripTotal, setStripTotal] = React.useState(0);
   const stripPageRef = React.useRef(0);
@@ -120,7 +118,7 @@ export function ItemDetailPanel({
     if (Number.isInteger(itemId)) loadItem();
   }, [itemId, loadItem]);
 
-  // 区域标注：与图上叠加层共用一份状态（右栏 chips 同源）
+  // Region annotations share one state with the image overlay (right-rail chips included)
   const loadRegions = React.useCallback(async () => {
     const resp = await fetch(`/api/items/${itemId}/regions`);
     if (!resp.ok) return;
@@ -132,7 +130,7 @@ export function ItemDetailPanel({
     if (Number.isInteger(itemId)) void loadRegions();
   }, [itemId, loadRegions]);
 
-  // 切换条目：查看器状态复位（新图从 100% 正向看起）
+  // Reset viewer state when switching items (each image starts at 100%, unrotated)
   React.useEffect(() => {
     setZoom(100);
     setFlipH(false);
@@ -151,7 +149,7 @@ export function ItemDetailPanel({
     if (Number.isInteger(itemId)) loadCollections();
   }, [itemId, loadCollections]);
 
-  // 全量标签（自动补全数据源）
+  // All tags (autocomplete source)
   React.useEffect(() => {
     fetch("/api/tags")
       .then((r) => r.json())
@@ -159,7 +157,7 @@ export function ItemDetailPanel({
       .catch(() => {});
   }, []);
 
-  // 标签组（已有标签点选区按组分组展示）
+  // Tag groups (the existing-tag picker is grouped by group)
   React.useEffect(() => {
     fetch("/api/tag-groups")
       .then((r) => r.json())
@@ -167,7 +165,7 @@ export function ItemDetailPanel({
       .catch(() => {});
   }, []);
 
-  // 已有标签点选：输入框里已有的名字集合（以输入框为准）
+  // Picker selection: names already present in the input (the input is the source of truth)
   const selectedTagNames = React.useMemo(
     () =>
       new Set(
@@ -190,7 +188,7 @@ export function ItemDetailPanel({
     setTagsText(parts.join(", "));
   }
 
-  // ESC 关闭面板
+  // ESC closes the panel
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !document.fullscreenElement) onClose();
@@ -199,7 +197,7 @@ export function ItemDetailPanel({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // ---- 略图条：按页拉取；首载后若当前条目还没出现则继续翻页直到找到（保证 N/M 与前后切换正确）
+  // ---- Thumbnail strip: fetched per page; keep paging until the current item appears (keeps N/M and prev/next correct)
   const fetchStripPage = React.useCallback(async (page: number) => {
     const resp = await fetch(`/api/items?page=${page}&pageSize=${STRIP_PAGE_SIZE}`);
     const data = await resp.json();
@@ -265,7 +263,7 @@ export function ItemDetailPanel({
   const stripIndex = strip.findIndex((i) => i.id === itemId);
   const goItem = (targetId: number) => onNavigate(targetId);
 
-  // 缩放/翻转/旋转后把内容中心滚到画板中心：超出画板后继续放大仍以图片居中为锚点
+  // After zoom/flip/rotate keep the content centered in the stage (the image stays the anchor when it overflows)
   React.useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
@@ -276,7 +274,7 @@ export function ItemDetailPanel({
     return () => cancelAnimationFrame(raf);
   }, [zoom, flipH, flipV, rotation]);
 
-  // ---- 全屏（对画板区域 requestFullscreen；ESC 或再点退出）
+  // ---- Fullscreen on the stage; ESC or toggling again exits ----
   React.useEffect(() => {
     const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener("fullscreenchange", onChange);
@@ -369,7 +367,7 @@ export function ItemDetailPanel({
     }
   }
 
-  // 进入框选模式时复位缩放/翻转/旋转：标注坐标以原图正向视角为准
+  // Reset zoom/flips/rotation when entering region mode: coordinates assume the original orientation
   function toggleRegionsMode() {
     setRegionsMode((v) => {
       if (!v) {
@@ -402,7 +400,7 @@ export function ItemDetailPanel({
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-y-auto px-4 pt-2 pb-4">
-      {/* 顶栏：返回 + 当前素材名 + 删除（顶距对齐左侧栏「分类」标题） */}
+      {/* Top bar: back + current item name + delete */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <button
@@ -428,9 +426,9 @@ export function ItemDetailPanel({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-6 lg:flex-row">
-        {/* 左列：工具栏 + 固定画板 + 略图条 */}
+        {/* Left column: toolbar + fixed stage + thumbnail strip */}
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          {/* 工具栏：前后切换 / 缩放 / 全屏 / 翻转 / 框选标注 */}
+          {/* Toolbar: prev/next / zoom / fullscreen / flips / region annotation */}
           <div className="flex flex-wrap items-center gap-3 rounded-sm border border-border bg-card px-2 py-1.5">
             <div className="flex items-center gap-0.5">
               <button
@@ -537,8 +535,8 @@ export function ItemDetailPanel({
             </div>
           </div>
 
-          {/* 画板：固定高度，图片缩放超出时出现滚动条并以图片中心为锚点；内层 min-w-max
-              保证放大溢出后滚动可达（规避 flex 居中溢出裁剪） */}
+          {/* Stage: fixed height; overflow scrolls with the image center as anchor. The inner
+              min-w-max keeps zoomed content reachable (avoids flex-centering overflow clipping) */}
           <div
             ref={stageRef}
             className={cn(
@@ -581,7 +579,7 @@ export function ItemDetailPanel({
             )}
           </div>
 
-          {/* 底部滚动略图条：点击切换条目，触底自动加载下一页 */}
+          {/* Bottom thumbnail strip: click to switch items; loads the next page at the end */}
           <div
             ref={stripRef}
             onScroll={onStripScroll}
@@ -622,9 +620,9 @@ export function ItemDetailPanel({
           </div>
         </div>
 
-        {/* 右列：缩略图 + 主色分布 / 标签 / 区域标注 / 备注 / 来源 / 收藏集 / 素材信息 */}
+        {/* Right column: thumbnail + colors / tags / regions / notes / source / collections / info */}
         <div className="flex w-80 shrink-0 flex-col gap-4 overflow-y-auto pr-1">
-          {/* 缩略图预览 + 主色分布（Billfish 式，色条由前端 canvas 从缩略图提取） */}
+          {/* Thumbnail preview + dominant color distribution (bars extracted via canvas) */}
           <section className="flex flex-col gap-2">
             <img
               src={item.thumbUrl}
@@ -648,7 +646,7 @@ export function ItemDetailPanel({
               allTags={allTags}
               placeholder="如：ui, 深色, dashboard"
             />
-            {/* 已有标签点选（按标签组分组）：点选加入输入框，再点移出，保存后生效 */}
+            {/* Existing-tag picker (grouped by tag group): click to add/remove in the input; applied on save */}
             {allTags.length > 0 && (
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs text-muted-foreground">
@@ -698,7 +696,7 @@ export function ItemDetailPanel({
                 })()}
               </div>
             )}
-            {/* 当前生效标签（task 3.6 色点展示）：未保存的编辑以输入框为准 */}
+            {/* Applied tags with color dots; unsaved edits live in the input */}
             {item.tags.length > 0 && (
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {item.tags.map((t) => (
@@ -718,7 +716,7 @@ export function ItemDetailPanel({
             )}
           </section>
 
-          {/* 区域标注 chips：与图上叠加层同源，叉掉即删除该区域 */}
+          {/* Region chips share state with the image overlay; × deletes the region */}
           {regions.length > 0 && (
             <section className="flex flex-col gap-2">
               <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -818,7 +816,7 @@ export function ItemDetailPanel({
             </dl>
           </section>
 
-          {/* 收藏集归属（task 4.2 详情页入口） */}
+          {/* Collection membership */}
           <section>
             <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
               所属收藏集
@@ -832,7 +830,7 @@ export function ItemDetailPanel({
                 {collectionsTreeRows(collections).map(
                   ({ row: c, depth, isParent }) =>
                     isParent ? (
-                      // 母集：分组标题，不收图（归属请选子分类）；侧栏点它聚合查看全部子集图片
+                      // Parent collection: header only, takes no items; the sidebar aggregates its subtree
                       <div
                         key={c.id}
                         className="mt-1 flex items-center gap-1.5 py-1 text-xs font-medium text-muted-foreground"
@@ -866,7 +864,7 @@ export function ItemDetailPanel({
   );
 }
 
-// 已有标签点选 chip：选中态 = 已在输入框中；点击 toggle（保存后生效）
+// Tag picker chip: selected = already in the input; click toggles (applied on save)
 function TagChip({
   tag,
   selected,

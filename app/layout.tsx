@@ -12,14 +12,14 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    // 浅色（站酷风）为默认主题（zcool-light-redesign）；theme 脚本按 localStorage 记忆可切回暗色
+    // Light (zcool-light-redesign) is the default theme; the inline script restores dark via localStorage
     <html
       lang="zh-CN"
       className={`${GeistSans.variable} ${GeistMono.variable}`}
       suppressHydrationWarning
     >
       <body className="font-sans antialiased">
-        {/* 主题防闪烁：hydration 前按 localStorage 恢复 dark class（ThemeToggle 同 key） */}
+        {/* Anti-flash: restore dark class from localStorage before hydration (same key as ThemeToggle) */}
         <script
           dangerouslySetInnerHTML={{
             __html:

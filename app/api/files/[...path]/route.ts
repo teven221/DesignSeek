@@ -11,7 +11,7 @@ const EXT_MIME: Record<string, string> = {
   ".svg": "image/svg+xml",
 };
 
-// 静态文件服务：data 目录下的原图与缩略图（无静态目录能力，走 API 流出）
+// Static file serving: originals and thumbnails under the data dir (served via API, no static dir support)
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ path: string[] }> }
@@ -20,7 +20,7 @@ export async function GET(
   const rel = parts.map(decodeURIComponent).join("/");
   const abs = absPath(rel);
 
-  // 路径穿越防护：解析后必须仍在 DATA_DIR 内
+  // Path traversal guard: resolved path must stay inside DATA_DIR
   const normalized = abs.replace(/\\/g, "/").replace(/\/+/g, "/");
   if (normalized.includes("/../")) {
     return new Response("Bad request", { status: 400 });

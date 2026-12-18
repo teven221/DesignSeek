@@ -2,6 +2,10 @@
 
 所有显著变更记录在本文件。版本号自 v1.0.0（MVP）起补记，格式参照语义化版本。
 
+## v1.9.6 (2026-12-18)
+
+- Repository cleanup: all code comments translated to concise English and redundant/changelog-style comments removed across 76 files (~700 lines); README rewritten (project structure & features, no duplicated copy); openspec skills removed from the repo
+
 ## v1.9.5 (2026-12-17)
 
 - 滚动隔离与自适应（\`scroll-isolation-adaptive\`）：改为 App 式布局——页面本体不再滚动，图墙列表是唯一滚动区，鼠标在侧栏/顶栏/工具条上滚轮不再带动页面；筛选工具条固定不滚；详情面板改为填满滚动区，滚动位置记忆迁移到图墙容器；窗口宽度 <1280px 时侧栏自动收起、拉宽自动恢复（手动选择在宽窗口下优先保留）；全交互流程自检通过（滚动穿透/详情恢复/自适应收起/下拉面板/explore 页）

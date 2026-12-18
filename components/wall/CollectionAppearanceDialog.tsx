@@ -8,9 +8,9 @@ import { Folder } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CollectionRow } from "@/lib/types";
 
-// 分类换外观弹层（sync-tags-and-collection-icons task 4.2，design D5）：
-// 图标格（清单渲染、选中高亮、再点取消）+ 色板行 + 清除 + 保存；
-// 服务端再做白名单校验（task 2.5），前端只出合法值
+// Collection appearance dialog:
+// icon grid (rendered from the whitelist, selection highlighted, click again to clear) + color palette + save;
+// the server re-validates against the whitelist, so the client only offers valid values
 
 export function CollectionAppearanceDialog({
   collection,
@@ -61,7 +61,7 @@ export function CollectionAppearanceDialog({
         选择标记图标（可选），再选主题色；两者都设置时图标以主题色显示。
       </p>
 
-      {/* 图标格 */}
+      {/* Icon grid */}
       <div className="mb-4 grid max-h-52 grid-cols-8 gap-1 overflow-y-auto rounded-xs border border-border p-2">
         <button
           onClick={() => setIcon(null)}
@@ -93,7 +93,7 @@ export function CollectionAppearanceDialog({
         })}
       </div>
 
-      {/* 色板行 */}
+      {/* Color palette */}
       <div className="mb-4 flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs text-muted-foreground">主题色：</span>
         <button
@@ -121,7 +121,7 @@ export function CollectionAppearanceDialog({
         ))}
       </div>
 
-      {/* 预览 */}
+      {/* Preview */}
       <div className="mb-4 flex items-center gap-2 rounded-xs border border-dashed border-border p-2 text-sm">
         <span className="text-xs text-muted-foreground">预览：</span>
         {(() => {

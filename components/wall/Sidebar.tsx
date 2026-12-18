@@ -21,11 +21,11 @@ import { getCollectionIcon } from "@/lib/collection-icons";
 import { cn } from "@/lib/utils";
 import { CollectionTree } from "./CollectionTree";
 import { TagTree } from "./TagTree";
-// 侧边栏（zcool-light-redesign task 2.1 + zcool-sidebar-collapse）：
-// 展开态 = 站酷式行导航（分组大标题 + 子项竖线缩进）；
-// 收起态 = 纯 icon 列（分组大图标 + 子项图标竖排，保留点击浏览，管理操作仅展开态）。
+// Sidebar:
+// Expanded: zcool-style row navigation (group headers + children indented along a vertical line);
+// Collapsed: icon-only column (group icons + child icons stacked, browsing kept, management actions only when expanded).
 
-/** 站酷式分组：大图标 + 粗体标题行，子项挂左侧竖线下 */
+/** Zcool-style group: large icon + bold title row, children hang under a left vertical line */
 function SideGroup({
   icon: Icon,
   label,
@@ -41,13 +41,13 @@ function SideGroup({
         <Icon className="h-5 w-5 shrink-0 text-foreground" strokeWidth={1.8} />
         <span className="text-[15px] font-bold text-foreground">{label}</span>
       </div>
-      {/* 竖线从分组标题图标中心垂下，子项沿竖线排列（站酷层级语言） */}
+      {/* Vertical line drops from the group icon center; children align along it (zcool hierarchy language) */}
       <div className="ml-[19px] border-l border-border pl-2.5">{children}</div>
     </section>
   );
 }
 
-/** 收起态行：icon 圆角钮，选中洋红浅底 */
+/** Collapsed row: rounded icon button, soft accent background when active */
 function CollapsedRow({
   active,
   title,
@@ -126,7 +126,7 @@ export function Sidebar({
   dropCollectionRef: React.MutableRefObject<number | null>;
   onAssignItems: (collectionId: number) => void;
   onMoveCollection: (id: number, newParent: number | null) => void;
-  /** 收起态：纯 icon 列（zcool-sidebar-collapse） */
+  /** Collapsed: icon-only column */
   collapsed: boolean;
 }) {
   const [colorTarget, setColorTarget] = React.useState<TagRow | null>(null);
@@ -134,11 +134,11 @@ export function Sidebar({
   const rootCollections = collections.filter((c) => c.parentId === null);
   const looseTags = tags.filter((t) => t.groupId == null);
 
-  // 收起态：纯 icon 列（保留浏览行为，管理操作仅在展开态）
+  // Collapsed: icon-only column (browsing kept, management actions only when expanded)
   if (collapsed) {
     return (
       <aside className="fixed bottom-0 left-0 top-14 z-30 flex w-14 flex-col items-center overflow-y-auto border-r border-border bg-card py-4">
-        {/* 素材库 */}
+        {/* Library */}
         <div className="flex flex-col items-center gap-1">
           <span className="flex h-8 w-10 items-center justify-center" title="素材库">
             <FolderOpen className="h-5 w-5 text-foreground" strokeWidth={1.8} />
@@ -171,7 +171,7 @@ export function Sidebar({
           })}
         </div>
 
-        {/* 标签 */}
+        {/* Tags */}
         <div className="mt-6 flex flex-col items-center gap-1">
           <span className="flex h-8 w-10 items-center justify-center" title="标签">
             <Tags className="h-5 w-5 text-foreground" strokeWidth={1.8} />
@@ -206,7 +206,7 @@ export function Sidebar({
           ))}
         </div>
 
-        {/* 服务 */}
+        {/* Services */}
         <div className="mt-6 flex flex-col items-center gap-1">
           <span className="flex h-8 w-10 items-center justify-center" title="服务">
             <Globe className="h-5 w-5 text-foreground" strokeWidth={1.8} />
@@ -255,7 +255,7 @@ export function Sidebar({
   return (
     <aside className="fixed bottom-0 left-0 top-14 z-30 flex w-60 flex-col border-r border-border bg-card">
       <div className="flex flex-1 flex-col gap-7 overflow-y-auto px-3 py-5">
-        {/* 分组一：素材库（分类树） */}
+        {/* Group 1: library (collection tree) */}
         <SideGroup icon={FolderOpen} label="素材库">
           <CollectionTree
             showHeader={false}
@@ -272,7 +272,7 @@ export function Sidebar({
           />
         </SideGroup>
 
-        {/* 分组二：标签（组树点击浏览 + 多选 AND 筛选） */}
+        {/* Group 2: tags (group tree browsing + multi-select AND filtering) */}
         <SideGroup icon={Tags} label="标签">
           <TagTree
             showHeader={false}
@@ -285,7 +285,7 @@ export function Sidebar({
             dropItemsRef={dropItemsRef}
           />
 
-          {/* 按标签筛选（多选 AND）：色点 + 取色 + 重命名 + 删除 */}
+          {/* Filter by tag (multi-select AND): color dot + color picker + rename + delete */}
           <div className="mt-4">
             <p className="mb-2 px-1 text-xs font-medium text-muted-foreground">
               按标签筛选（多选为 AND）
@@ -344,7 +344,7 @@ export function Sidebar({
               })}
             </div>
 
-            {/* 取色弹层：12 色板 + 清除（站酷 pop-in 动效） */}
+            {/* Color picker popover: 12-color palette + clear (zcool pop-in animation) */}
             {colorTarget && (
               <div className="pop-in mt-2 rounded-md border border-border bg-card p-2 shadow-lg">
                 <p className="mb-1.5 text-xs text-muted-foreground">
@@ -378,7 +378,7 @@ export function Sidebar({
           </div>
         </SideGroup>
 
-        {/* 分组三：服务（网页仓库与聚合搜索） */}
+        {/* Group 3: services (web repo and aggregated search) */}
         <SideGroup icon={Globe} label="服务">
           <Link
             href="/explore"

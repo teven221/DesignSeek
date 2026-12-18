@@ -1,10 +1,10 @@
-// sRGB ↔ OKLCH 转换（OKLab，Björn Ottosson 公式）
-// 主色筛选在 OKLab 空间算感知距离（design D4）
+// sRGB <-> OKLCH conversion (OKLab, Björn Ottosson's formulas)
+// Dominant color filtering computes perceptual distance in OKLab space
 
 export interface Oklch {
-  l: number; // 0..1 亮度
-  c: number; // 色度
-  h: number; // 色相角 0..360
+  l: number; // 0..1 lightness
+  c: number; // chroma
+  h: number; // hue angle 0..360
 }
 
 interface Oklab {
@@ -49,7 +49,7 @@ export function oklchToOklab({ l, c, h }: Oklch): Oklab {
   return { l, a: c * Math.cos(rad), b: c * Math.sin(rad) };
 }
 
-/** OKLab 空间欧氏距离（色相环绕已由笛卡尔坐标天然处理） */
+/** Euclidean distance in OKLab space (hue wrap handled naturally by cartesian coords) */
 export function oklchDistance(x: Oklch, y: Oklch): number {
   const a = oklchToOklab(x);
   const b = oklchToOklab(y);
@@ -58,5 +58,5 @@ export function oklchDistance(x: Oklch, y: Oklch): number {
   );
 }
 
-/** 主色筛选阈值（task 3.4）：OKLab 感知距离，0.05 约等于「同色邻近档」；可在 UI 层再调 */
+/** Dominant color match threshold: OKLab perceptual distance, 0.05 ≈ "close match"; tunable at the UI layer */
 export const COLOR_MATCH_THRESHOLD = 0.05;
