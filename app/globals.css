@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+/* class 策略的暗色变体（.dark 挂在 html 上，见 layout） */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * 画板滚动条（详情查看器）：macOS 悬浮滚动条平时不出现，只有滚动瞬间可见，
+ * 用户会以为没有滚动条。样式化 ::-webkit-scrollbar 后 Chromium 改用常驻布局滚动条，
+ * 这里把滑块默认透明、鼠标移入画板才显色——平时无视觉噪音，移入即见可拖滑块。
+ */
+.scroll-on-hover {
+  scrollbar-gutter: stable;
+}
+.scroll-on-hover::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.scroll-on-hover::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-on-hover::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 9999px;
+  background-color: transparent;
+  background-clip: padding-box;
+}
+.scroll-on-hover:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
+}
+.scroll-on-hover:hover::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--muted-foreground) 80%, transparent);
+}
+.scroll-on-hover:hover::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+
+/*
+ * 语义 token 层：全部颜色/圆角集中在此，页面禁止裸色值（design D9）。
+ * 初值蒸馏自 save.design 生产 CSS（设计参数，未复制代码与资源）。
+ */
+:root {
+  --background: #fafafa;
+  --foreground: #262626;
+  --card: #ffffff;
+  --card-foreground: #262626;
+  --surface-3: #f4f4f4;
+  --muted: #f4f4f4;
+  --muted-foreground: #747474;
+  --primary: #262626;
+  --primary-foreground: #fafafa;
+  --secondary: #f4f4f4;
+  --secondary-foreground: #262626;
+  --accent: #f845fa;
+  --accent-hover: #fba2fc;
+  /* 浅色下洋红浅底加深一档，高亮行/选中项可感知（zcool-light-redesign D1） */
+  --accent-soft: #fdf1fd;
+  /* 洋红按钮底上的文字：黑字对比度达标（白字仅 2.9:1） */
+  --accent-foreground: #1a1319;
+  /* 白底上的洋红文字/图标：用深一档洋红保证 4.5:1（选中态、链接、高亮文字引用） */
+  --accent-ink: #d620d8;
+  --destructive: #e5484d;
+  --destructive-foreground: #fafafa;
+  --border: #e4e4e4;
+  --input: #e4e4e4;
+  --ring: #a3a3a3;
+  /* 站酷式圆角基准：卡片/行/弹层更圆润（原 4px） */
+  --radius: 6px;
+}
+
+.dark {
+  --background: #0e0e0e;
+  --foreground: #e4e4e4;
+  --card: #181818;
+  --card-foreground: #e4e4e4;
+  --surface-3: #1e1e1e;
+  --muted: #1e1e1e;
+  --muted-foreground: #a3a3a3;
+  --primary: #f4f4f4;
+  --primary-foreground: #181818;
+  --secondary: #1e1e1e;
+  --secondary-foreground: #e4e4e4;
+  --accent: #f845fa;
+  --accent-hover: #fba2fc;
+  --accent-soft: #1a1319;
+  --accent-foreground: #fba2fc;
+  /* 暗色下 ink 与 accent 同值（深底上 #f845fa 对比度足够） */
+  --accent-ink: #f845fa;
+  --destructive: #e5484d;
+  --destructive-foreground: #fafafa;
+  --border: #262626;
+  --input: #262626;
+  --ring: #747474;
+  /* 暗色圆角同基准 */
+  --radius: 6px;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-surface-3: var(--surface-3);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-ink: var(--accent-ink);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-xs: 2px;
+  --radius-sm: var(--radius);
+  --radius-md: calc(var(--radius) + 2px);
+  --radius-lg: calc(var(--radius) + 6px);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/*
+ * 交互动效（zcool-light-redesign D3，站酷语言：轻快、150-250ms ease-out）
+ * pop-in：筛选面板/取色弹层等浮层进入；fade-in：详情面板等区域出现
+ */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+.pop-in {
+  animation: pop-in 160ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.fade-in {
+  animation: fade-in 180ms ease-out both;
+}
+
+/* 侧栏行：站酷式行导航的统一手感（hover 浅底圆角 + 150ms 过渡） */
+.side-row {
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out;
+}
+.side-row:hover {
+  background-color: var(--muted);
+}
+
+/*
+ * 颜色大类代表色（color-family-filter；数据色，非主题色；同收 token 层以满足"页面无裸色值"约束）
+ * 深浅两主题恒定同值；lib/color-family.ts 的 COLOR_FAMILIES 按 key 引用
+ */
+:root {
+  --family-brown: #8b5a2b;
+  --family-red: #e5484d;
+  --family-orange: #f76b15;
+  --family-yellow: #f5d90a;
+  --family-green: #46a758;
+  --family-cyan: #12a594;
+  --family-blue: #3e63dd;
+  --family-purple: #a855f7;
+  --family-pink: #d6409f;
+  --family-black: #262626;
+  --family-gray: #8f8f8f;
+  --family-white: #f4f4f4;
+}
+
