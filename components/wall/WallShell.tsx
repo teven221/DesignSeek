@@ -198,6 +198,11 @@ function WallShellInner() {
     // Restore the scroll position after the list remounts
     requestAnimationFrame(() => scrollContainerRef.current?.scrollTo(0, y));
   }
+
+  // Any scope change (breadcrumb / sidebar collection / tag) exits the detail view
+  React.useEffect(() => {
+    setDetailId(null);
+  }, [scope, tagScopeId]);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const handleUploadRef = React.useRef<(files: File[], force?: boolean) => void>(
     () => {}
@@ -931,6 +936,8 @@ function WallShellInner() {
         {/* Toolbar stays fixed; the wheel only scrolls the wall below */}
         <div className="z-20 bg-background px-4 pb-2 pt-5">
           <div className="flex items-center gap-2">
+            {/* Tree-order prev/next only makes sense on the list view */}
+            {detailId == null && (
             <div className="flex flex-none items-center gap-0.5">
               <button
                 onClick={() => treeNavigate(-1)}
@@ -961,6 +968,7 @@ function WallShellInner() {
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
+            )}
             {/* Breadcrumb: tag scopes use an @ prefix */}
             <div className="flex min-w-0 flex-none items-center gap-1 text-sm">
               {(scope !== "all" || tagScopeId != null) && (
@@ -1025,7 +1033,8 @@ function WallShellInner() {
               </span>
             </div>
           </div>
-          {/* Count + clear filters + scope hint */}
+          {/* Count + clear filters + scope hint (list view only) */}
+          {detailId == null && (
           <div className="mt-1.5 flex h-7 items-center justify-between text-xs text-muted-foreground">
             <div className="flex items-center gap-3">
               <span>{hasFilters ? `${total} 个结果` : `${total} 个素材`}</span>
@@ -1043,6 +1052,7 @@ function WallShellInner() {
               {scope === "none" && <span>不属于任何分类</span>}
             </div>
           </div>
+          )}
         </div>
         {/* Wall: the only scrollable region (wheel over sidebar/topbar/toolbar never scrolls) */}
         <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto">

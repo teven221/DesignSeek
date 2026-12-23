@@ -2,6 +2,10 @@
 
 所有显著变更记录在本文件。版本号自 v1.0.0（MVP）起补记，格式参照语义化版本。
 
+## v1.9.8 (2026-12-23)
+
+- Detail view cleanup: removed the tree-order prev/next buttons, the item-count row and the in-panel "back to list" button; returning now goes through the breadcrumb or the sidebar collection tree (any scope change exits the detail view; Esc still closes)
+
 ## v1.9.7 (2026-12-18)
 
 - Renamed the project to **DesignSeek** (typo fix) across code, branding, docs, storage keys and the GitHub repo

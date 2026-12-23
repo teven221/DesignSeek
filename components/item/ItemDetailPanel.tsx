@@ -3,7 +3,6 @@
 /* eslint-disable @next/next/no-img-element */
 import * as React from "react";
 import {
-  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -400,16 +399,9 @@ export function ItemDetailPanel({
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-y-auto px-4 pt-2 pb-4">
-      {/* Top bar: back + current item name + delete */}
+      {/* Top bar: current item name + delete (back via breadcrumb or sidebar) */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <button
-            onClick={onClose}
-            className="inline-flex shrink-0 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            返回列表
-          </button>
           <span className="truncate text-sm text-foreground">
             {item ? item.title || `素材 #${itemId}` : ""}
           </span>
