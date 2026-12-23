@@ -1,10 +1,56 @@
 import * as cheerio from "cheerio";
+import { ProxyAgent, setGlobalDispatcher } from "undici";
 
 // URL fetching service: static parsing only, no JS execution
 
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 const TIMEOUT_MS = 15_000;
+
+// Optional outbound proxy: set HTTP(S)_PROXY to fetch image hosts that are
+// unreachable from the server network (e.g. blocked foreign CDNs)
+const PROXY_URL =
+  process.env.HTTPS_PROXY ||
+  process.env.https_proxy ||
+  process.env.HTTP_PROXY ||
+  process.env.http_proxy ||
+  "";
+if (PROXY_URL) {
+  setGlobalDispatcher(new ProxyAgent(PROXY_URL));
+}
+
+// Translates low-level fetch failures into readable Chinese messages
+export function readableFetchError(err: unknown): string {
+  if (err instanceof Error) {
+    if (err.name === "TimeoutError")
+      return `下载超时（${Math.round(TIMEOUT_MS / 1000)} 秒，站点响应过慢或网络不可达）`;
+    const code =
+      (err as NodeJS.ErrnoException).code ??
+      ((err.cause as NodeJS.ErrnoException | undefined)?.code ?? "");
+    if (code === "ENOTFOUND" || code === "EAI_AGAIN")
+      return "无法解析该域名（DNS 失败，站点可能已被墙或域名已失效）";
+    if (code === "ECONNREFUSED")
+      return "连接被目标服务器拒绝";
+    if (code === "ECONNRESET")
+      return "连接被目标服务器重置";
+    if (
+      code === "UND_ERR_CONNECT_TIMEOUT" ||
+      code === "ETIMEDOUT" ||
+      code === "EHOSTUNREACH" ||
+      code === "ENETUNREACH"
+    )
+      return "网络不可达（境外站点需要代理：设置 HTTPS_PROXY 环境变量后重启）";
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** Maps an HTTP status to a hint about the likely cause */
+function httpHint(status: number): string {
+  if (status === 403)
+    return "HTTP 403（被拒绝：站点防盗链或需要登录，可尝试从浏览器下载后直接拖入文件）";
+  if (status === 404) return "HTTP 404（图片不存在或链接已过期）";
+  return `HTTP ${status}`;
+}
 
 export interface PageAnalysis {
   title: string;
@@ -24,9 +70,7 @@ export async function fetchPage(url: string): Promise<string> {
       redirect: "follow",
     });
   } catch (err) {
-    throw new FetchError(
-      `页面不可访问：${err instanceof Error ? err.message : String(err)}`
-    );
+    throw new FetchError(`页面不可访问：${readableFetchError(err)}`);
   }
   if (!resp.ok) {
     throw new FetchError(`页面返回异常状态码：HTTP ${resp.status}`);
@@ -189,8 +233,9 @@ export function domainOf(url: string): string {
 }
 
 /**
- * Downloads a single image with Referer + browser UA, retrying once on
- * failure. Returns the buffer and mime; throws FetchError on failure.
+ * Downloads a single image with browser UA. Two meaningful retry variants:
+ * first with a Referer (the given page, else the image host root), then with
+ * no Referer at all — simple hotlink guards usually allow one of the two.
  */
 export async function downloadImage(
   url: string,
@@ -198,20 +243,26 @@ export async function downloadImage(
 ): Promise<{ buffer: Buffer; mime: string }> {
   let lastError = "";
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    const headers: Record<string, string> = { "User-Agent": UA, Accept: "image/*" };
+    if (attempt === 0) {
+      // Prefer the real page URL; fall back to the site root (never the image URL itself)
+      headers.Referer = referer || (() => { try { return new URL(url).origin + "/"; } catch { return ""; } })();
+      if (!headers.Referer) delete headers.Referer;
+    }
     try {
       const resp = await fetch(url, {
-        headers: { "User-Agent": UA, Referer: referer, Accept: "image/*" },
+        headers,
         signal: AbortSignal.timeout(TIMEOUT_MS),
         redirect: "follow",
       });
-      if (!resp.ok) throw new FetchError(`HTTP ${resp.status}`);
+      if (!resp.ok) throw new FetchError(httpHint(resp.status));
       const mime = (resp.headers.get("content-type") ?? "image/jpeg").split(";")[0].trim();
       const ab = await resp.arrayBuffer();
       if (ab.byteLength === 0) throw new FetchError("响应体为空");
       return { buffer: Buffer.from(ab), mime };
     } catch (err) {
-      lastError = err instanceof Error ? err.message : String(err);
+      lastError = err instanceof FetchError ? err.message : readableFetchError(err);
     }
   }
-  throw new FetchError(`图片下载失败（已重试一次）：${lastError}`);
+  throw new FetchError(`图片下载失败：${lastError}`);
 }

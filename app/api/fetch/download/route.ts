@@ -49,7 +49,10 @@ export async function POST(req: Request) {
     // Runs in the queue: a single failure marks only its own job
     enqueue(async () => {
       try {
-        const { buffer, mime } = await downloadImage(url, effectivePageUrl);
+        // Referer only helps when it is the real page; dragging supplies none, so
+        // downloadImage falls back to the site root itself
+        const referer = pageUrl && pageUrl !== url ? pageUrl : "";
+        const { buffer, mime } = await downloadImage(url, referer);
         const result = await ingestBuffer({
           buffer,
           mime,

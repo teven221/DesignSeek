@@ -2,6 +2,10 @@
 
 所有显著变更记录在本文件。版本号自 v1.0.0（MVP）起补记，格式参照语义化版本。
 
+## v1.9.9 (2026-12-23)
+
+- Drag-in image download reliability: optional outbound proxy via HTTP(S)_PROXY (undici ProxyAgent, applied at startup); download retry now varies the Referer (page/site-root first, then none) instead of repeating the identical request; failures surface readable Chinese causes (timeout, DNS/network unreachable, hotlink 403, expired 404)
+
 ## v1.9.8 (2026-12-23)
 
 - Detail view cleanup: removed the tree-order prev/next buttons, the item-count row and the in-panel "back to list" button; returning now goes through the breadcrumb or the sidebar collection tree (any scope change exits the detail view; Esc still closes)
